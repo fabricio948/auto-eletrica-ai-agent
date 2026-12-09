@@ -91,6 +91,7 @@ class GroqLlmClientTest {
                 () -> cliente.gerarResposta("prompt", "Oi"));
 
         assertTrue(excecao.getMessage().contains("401"));
+        assertTrue(excecao.getMessage().contains("Invalid API Key"));
         assertNotNull(excecao.getCause());
         server.verify();
     }

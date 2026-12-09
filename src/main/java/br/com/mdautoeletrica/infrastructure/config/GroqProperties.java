@@ -23,7 +23,7 @@ public record GroqProperties(
         Duration timeout) {
 
     public static final String BASE_URL_PADRAO = "https://api.groq.com/openai/v1";
-    public static final String MODELO_PADRAO = "llama-3.3-70b-versatile";
+    public static final String MODELO_PADRAO = "openai/gpt-oss-120b";
     public static final double TEMPERATURA_PADRAO = 0.2;
     public static final Duration TIMEOUT_PADRAO = Duration.ofSeconds(30);
 

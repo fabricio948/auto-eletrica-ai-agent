@@ -4,6 +4,7 @@ import br.com.mdautoeletrica.application.AtendimentoService;
 import br.com.mdautoeletrica.application.LlmClient;
 import java.net.http.HttpClient;
 import java.time.Clock;
+import java.time.ZoneId;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -35,7 +36,8 @@ public class AgentConfiguration {
 
     @Bean
     Clock clock() {
-        return Clock.systemDefaultZone();
+        // Fuso comercial da MD Auto Elétrica, independente do timezone do host/container.
+        return Clock.system(ZoneId.of("America/Sao_Paulo"));
     }
 
     @Bean

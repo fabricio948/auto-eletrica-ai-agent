@@ -50,10 +50,19 @@ public class GroqLlmClient implements LlmClient {
             return extrairConteudo(resposta);
         } catch (RestClientResponseException e) {
             throw new LlmClientException(
-                    "Falha ao consultar a Groq: HTTP " + e.getStatusCode().value(), e);
+                    "Falha ao consultar a Groq: HTTP " + e.getStatusCode().value() + detalhe(e), e);
         } catch (RestClientException e) {
             throw new LlmClientException("Falha de comunicação com a Groq", e);
         }
+    }
+
+    private static String detalhe(RestClientResponseException e) {
+        String corpo = e.getResponseBodyAsString();
+        if (corpo == null || corpo.isBlank()) {
+            return "";
+        }
+        String resumido = corpo.length() > 300 ? corpo.substring(0, 300) + "..." : corpo;
+        return ": " + resumido;
     }
 
     private static String extrairConteudo(GroqResponse resposta) {
