@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: auto-eletrica-ai-agent
+
+server:
+  port: ${SERVER_PORT:8080}
+
+groq:
+  base-url: ${GROQ_BASE_URL:https://api.groq.com/openai/v1}
+  api-key: ${GROQ_API_KEY:}
+  model: ${GROQ_MODEL:llama-3.3-70b-versatile}
+  temperature: ${GROQ_TEMPERATURE:0.2}
+  timeout: ${GROQ_TIMEOUT:30s}

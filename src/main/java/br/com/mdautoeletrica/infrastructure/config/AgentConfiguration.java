@@ -1,0 +1,45 @@
+package br.com.mdautoeletrica.infrastructure.config;
+
+import br.com.mdautoeletrica.application.AtendimentoService;
+import br.com.mdautoeletrica.application.LlmClient;
+import java.net.http.HttpClient;
+import java.time.Clock;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
+
+/**
+ * Registro dos beans de infraestrutura que conectam as camadas
+ * {@code application} e {@code domain} ao Spring.
+ */
+@Configuration(proxyBeanMethods = false)
+public class AgentConfiguration {
+
+    @Bean
+    RestClient groqRestClient(GroqProperties properties) {
+        HttpClient httpClient = HttpClient.newBuilder()
+                .connectTimeout(properties.timeout())
+                .build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(properties.timeout());
+
+        return RestClient.builder()
+                .baseUrl(properties.baseUrl())
+                .requestFactory(requestFactory)
+                .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                .build();
+    }
+
+    @Bean
+    Clock clock() {
+        return Clock.systemDefaultZone();
+    }
+
+    @Bean
+    AtendimentoService atendimentoService(LlmClient llmClient, Clock clock) {
+        return new AtendimentoService(llmClient, clock);
+    }
+}
