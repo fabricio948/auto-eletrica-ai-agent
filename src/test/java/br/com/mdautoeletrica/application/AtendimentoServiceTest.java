@@ -70,6 +70,48 @@ class AtendimentoServiceTest {
     }
 
     @Test
+    void deveIncluirParcelamentoDoCartaoELimiteDeJurosNoPrompt() {
+        String prompt = service(new LlmClientFake("ok"), clockEm("2026-12-14T13:00:00Z"))
+                .promptSistema(LocalDateTime.of(2026, 12, 14, 10, 0));
+
+        assertAll(
+                () -> assertTrue(prompt.contains("até 5x sem juros")),
+                () -> assertTrue(prompt.contains("acima de 5x há cobrança de juros")),
+                () -> assertTrue(prompt.contains("24%")),
+                () -> assertTrue(prompt.contains("confirmada com a equipe/sistema")),
+                () -> assertTrue(prompt.contains("Nunca invente valores fechados")));
+    }
+
+    @Test
+    void deveIncluirServicosAtendidosEPerguntasDeHistoricoNoPrompt() {
+        String prompt = service(new LlmClientFake("ok"), clockEm("2026-12-14T13:00:00Z"))
+                .promptSistema(LocalDateTime.of(2026, 12, 14, 10, 0));
+
+        assertAll(
+                () -> assertTrue(prompt.contains("revisão de chicote elétrico")),
+                () -> assertTrue(prompt.contains("configuração de módulo")),
+                () -> assertTrue(prompt.contains("coluna elétrica de direção")),
+                () -> assertTrue(prompt.contains("ar-condicionado")),
+                () -> assertTrue(prompt.contains("já apresentou esse defeito antes")),
+                () -> assertTrue(prompt.contains("o que foi feito")),
+                () -> assertTrue(prompt.contains("outra oficina pelo mesmo problema")));
+    }
+
+    @Test
+    void deveIncluirCamposDoResumoInternoNoPrompt() {
+        String prompt = service(new LlmClientFake("ok"), clockEm("2026-12-14T13:00:00Z"))
+                .promptSistema(LocalDateTime.of(2026, 12, 14, 10, 0));
+
+        assertAll(
+                () -> assertTrue(prompt.contains("Motivo")),
+                () -> assertTrue(prompt.contains("Cliente")),
+                () -> assertTrue(prompt.contains("Veículo")),
+                () -> assertTrue(prompt.contains("Problema")),
+                () -> assertTrue(prompt.contains("Situação")),
+                () -> assertTrue(prompt.contains("Observações")));
+    }
+
+    @Test
     void deveInformarFechamentoNoAlmocoEProximaAberturaNoPrompt() {
         AtendimentoService service = service(
                 new LlmClientFake("ok"), clockEm("2026-12-14T13:00:00Z"));
