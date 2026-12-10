@@ -7,11 +7,14 @@ import java.time.LocalDateTime;
 
 /**
  * Dados de entrada para agendar uma Ordem de Serviço.
- * O identificador, o status inicial e o orçamento são derivados pelo caso de uso.
+ * O identificador da OS, o vínculo do cliente, o status inicial e o orçamento
+ * são derivados pelo caso de uso.
  */
 public record DadosAgendamento(
         String clienteNome,
-        String clienteContato,
+        String clienteTelefone,
+        String clienteEmail,
+        String veiculo,
         String descricaoServico,
         TipoServico tipoServico,
         FormaPagamento formaPagamento,

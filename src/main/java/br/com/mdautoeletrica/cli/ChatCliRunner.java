@@ -135,11 +135,12 @@ public class ChatCliRunner implements CommandLineRunner {
         }
         saida.println("Ordens de serviço registradas:");
         for (OrdemServico os : ordens) {
-            saida.println("  %s | %s | %s | %s | %s | Pix %s | Cartão %s".formatted(
+            saida.println("  %s | %s | %s | %s | %s | %s | Pix %s | Cartão %s".formatted(
                     os.id(),
                     os.status(),
                     os.agendadoPara().format(FORMATO_AGENDAMENTO),
                     os.clienteNome(),
+                    os.veiculo(),
                     os.tipoServico(),
                     moeda(os.orcamento().totalPix()),
                     moeda(os.orcamento().totalCartao())));

@@ -45,8 +45,8 @@ class ConsultaOrdensServicoServiceTest {
     private static OrdemServico ordem(String id) {
         Orcamento orcamento = Orcamento.para(
                 new BigDecimal("100.00"), new BigDecimal("110.00"), TipoServico.OFICINA);
-        return new OrdemServico(id, "Maria Silva", "11 99999-0000", "Troca de bateria",
-                TipoServico.OFICINA, FormaPagamento.PIX, orcamento,
+        return new OrdemServico(id, 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
+                "Troca de bateria", TipoServico.OFICINA, FormaPagamento.PIX, orcamento,
                 LocalDateTime.of(2026, 12, 14, 10, 0), StatusOrdemServico.ABERTA);
     }
 }

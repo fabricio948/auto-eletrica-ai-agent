@@ -15,6 +15,12 @@ public interface OrdemServicoRepository {
 
     List<OrdemServico> listar();
 
+    /** Lista as OS com status ativo ({@code ABERTA} ou {@code EM_ANDAMENTO}). */
+    List<OrdemServico> listarAtivas();
+
+    /** Lista as OS ativas de um cliente, independentemente do veículo. */
+    List<OrdemServico> listarAtivasPorCliente(long clienteId);
+
     /** Gera o próximo código sequencial de OS (ex.: {@code OS-0001}). */
     String proximoId();
 }

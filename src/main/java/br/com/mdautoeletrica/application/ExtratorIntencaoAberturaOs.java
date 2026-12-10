@@ -65,7 +65,9 @@ public final class ExtratorIntencaoAberturaOs {
             }
             return new DadosAgendamento(
                     textoObrigatorio(node, "clienteNome"),
-                    textoObrigatorio(node, "clienteContato"),
+                    textoObrigatorio(node, "clienteTelefone"),
+                    textoObrigatorio(node, "clienteEmail"),
+                    textoObrigatorio(node, "veiculo"),
                     textoObrigatorio(node, "descricaoServico"),
                     enumObrigatorio(node, "tipoServico", TipoServico.class),
                     enumObrigatorio(node, "formaPagamento", FormaPagamento.class),

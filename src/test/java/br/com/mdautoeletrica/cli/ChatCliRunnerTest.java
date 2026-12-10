@@ -17,6 +17,7 @@ import br.com.mdautoeletrica.domain.OrdemServico;
 import br.com.mdautoeletrica.domain.StatusOrdemServico;
 import br.com.mdautoeletrica.domain.TipoServico;
 import br.com.mdautoeletrica.testutil.BaseConhecimentoRepositoryFake;
+import br.com.mdautoeletrica.testutil.ClienteRepositoryFake;
 import br.com.mdautoeletrica.testutil.LlmClientFake;
 import br.com.mdautoeletrica.testutil.OrdemServicoRepositoryFake;
 import java.io.BufferedReader;
@@ -63,6 +64,7 @@ class ChatCliRunnerTest {
         assertTrue(texto.contains("Ordens de serviço registradas"));
         assertTrue(texto.contains("OS-0001"));
         assertTrue(texto.contains("Maria Silva"));
+        assertTrue(texto.contains("Fiat Uno 2015"));
         assertTrue(texto.contains("Pix R$ 100,00"));
         assertTrue(llm.chamadas().isEmpty());
     }
@@ -175,7 +177,8 @@ class ChatCliRunnerTest {
         BaseConhecimentoRepositoryFake baseConhecimento = new BaseConhecimentoRepositoryFake();
         AtendimentoService atendimento = new AtendimentoService(
                 new LlmClientFake("ok"),
-                new AgendamentoService(new OrdemServicoRepositoryFake("OS-0001")),
+                new AgendamentoService(
+                        new OrdemServicoRepositoryFake("OS-0001"), new ClienteRepositoryFake()),
                 baseConhecimento,
                 CLOCK);
         ConsultaOrdensServicoService consulta = new ConsultaOrdensServicoService(
@@ -198,7 +201,8 @@ class ChatCliRunnerTest {
     private static Fluxo fluxo(LlmClientFake llm, OrdemServicoRepositoryFake repositorio,
                                BaseConhecimentoRepositoryFake baseConhecimento) {
         AtendimentoService atendimento = new AtendimentoService(
-                llm, new AgendamentoService(repositorio), baseConhecimento, CLOCK);
+                llm, new AgendamentoService(repositorio, new ClienteRepositoryFake()),
+                baseConhecimento, CLOCK);
         ConsultaOrdensServicoService consulta = new ConsultaOrdensServicoService(repositorio);
         ConsultaBaseConhecimentoService consultaBase =
                 new ConsultaBaseConhecimentoService(baseConhecimento);
@@ -217,7 +221,8 @@ class ChatCliRunnerTest {
     private static OrdemServico novaOrdemServico() {
         Orcamento orcamento = Orcamento.para(
                 new BigDecimal("100.00"), new BigDecimal("110.00"), TipoServico.OFICINA);
-        return new OrdemServico("OS-0001", "Maria Silva", "11 99999-0000", "Troca de bateria",
+        return new OrdemServico("OS-0001", 1, "Maria Silva", "11 99999-0000",
+                "Fiat Uno 2015", "Troca de bateria",
                 TipoServico.OFICINA, FormaPagamento.PIX, orcamento,
                 LocalDateTime.of(2026, 12, 14, 10, 0), StatusOrdemServico.ABERTA);
     }

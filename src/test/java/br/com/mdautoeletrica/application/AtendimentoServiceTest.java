@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import br.com.mdautoeletrica.testutil.BaseConhecimentoRepositoryFake;
+import br.com.mdautoeletrica.testutil.ClienteRepositoryFake;
 import br.com.mdautoeletrica.testutil.LlmClientFake;
 import br.com.mdautoeletrica.testutil.OrdemServicoRepositoryFake;
 import java.time.Clock;
@@ -62,6 +63,12 @@ class AtendimentoServiceTest {
                 () -> assertTrue(prompt.contains("mecânica geral, funilaria, som")),
                 () -> assertTrue(prompt.contains("taxa de deslocamento de R$ 50,00")),
                 () -> assertTrue(prompt.contains("1 ou 2 perguntas por mensagem")),
+                () -> assertTrue(prompt.contains("Nome, Telefone e E-mail")),
+                () -> assertTrue(prompt.contains("2 OS ativas por cliente")),
+                () -> assertTrue(prompt.contains("4 carros por horário")),
+                () -> assertTrue(prompt.contains("3 horas entre agendamentos")),
+                () -> assertTrue(prompt.contains("\"clienteEmail\"")),
+                () -> assertTrue(prompt.contains("\"veiculo\"")),
                 () -> assertTrue(prompt.contains("cheiro de queimado")),
                 () -> assertTrue(prompt.contains("resumo interno estruturado")),
                 () -> assertTrue(prompt.contains("loja ABERTA")),
@@ -155,7 +162,7 @@ class AtendimentoServiceTest {
     void deveRecusarDependenciasNulas() {
         LlmClient llm = new LlmClientFake("ok");
         AgendamentoService agendamento = new AgendamentoService(
-                new OrdemServicoRepositoryFake("OS-0001"));
+                new OrdemServicoRepositoryFake("OS-0001"), new ClienteRepositoryFake());
         BaseConhecimentoRepository baseConhecimento = new BaseConhecimentoRepositoryFake();
 
         assertAll(
@@ -174,7 +181,8 @@ class AtendimentoServiceTest {
 
     private static AtendimentoService service(LlmClient llm, Clock clock) {
         return new AtendimentoService(
-                llm, new AgendamentoService(new OrdemServicoRepositoryFake("OS-0001")),
+                llm, new AgendamentoService(
+                        new OrdemServicoRepositoryFake("OS-0001"), new ClienteRepositoryFake()),
                 new BaseConhecimentoRepositoryFake(), clock);
     }
 

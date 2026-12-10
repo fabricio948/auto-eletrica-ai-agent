@@ -6,14 +6,19 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import br.com.mdautoeletrica.domain.DocumentoConhecimento;
+import br.com.mdautoeletrica.domain.FormaPagamento;
+import br.com.mdautoeletrica.domain.Orcamento;
 import br.com.mdautoeletrica.domain.OrdemServico;
 import br.com.mdautoeletrica.domain.StatusOrdemServico;
+import br.com.mdautoeletrica.domain.TipoServico;
 import br.com.mdautoeletrica.testutil.BaseConhecimentoRepositoryFake;
+import br.com.mdautoeletrica.testutil.ClienteRepositoryFake;
 import br.com.mdautoeletrica.testutil.LlmClientFake;
 import br.com.mdautoeletrica.testutil.OrdemServicoRepositoryFake;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -49,7 +54,7 @@ class SessaoAtendimentoTest {
         String resposta = """
                 Perfeito, vou registrar seu agendamento.
                 [ABRIR_OS]
-                {"clienteNome":"Maria Silva","clienteContato":"11 99999-0000","descricaoServico":"Troca de bateria - Fiat Uno","tipoServico":"OFICINA","formaPagamento":"PIX","valorPix":100.00,"valorCartao":110.00,"agendadoPara":"2026-12-14T10:00"}
+                {"clienteNome":"Maria Silva","clienteTelefone":"11 99999-0000","clienteEmail":"maria@exemplo.com","veiculo":"Fiat Uno 2015","descricaoServico":"Troca de bateria - Fiat Uno","tipoServico":"OFICINA","formaPagamento":"PIX","valorPix":100.00,"valorCartao":110.00,"agendadoPara":"2026-12-14T10:00"}
                 [/ABRIR_OS]
                 """;
         OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0100");
@@ -59,6 +64,8 @@ class SessaoAtendimentoTest {
 
         OrdemServico ordemServico = resultado.ordemServico().orElseThrow();
         assertEquals("OS-0100", ordemServico.id());
+        assertTrue(ordemServico.clienteId() > 0);
+        assertEquals("Fiat Uno 2015", ordemServico.veiculo());
         assertEquals(StatusOrdemServico.ABERTA, ordemServico.status());
         assertValor("0.00", ordemServico.orcamento().taxaSocorro());
         assertValor("100.00", ordemServico.orcamento().totalPix());
@@ -73,7 +80,7 @@ class SessaoAtendimentoTest {
         String resposta = """
                 Certo, socorro confirmado para segunda às 15h.
                 [ABRIR_OS]
-                {"clienteNome":"João Souza","clienteContato":"11988887777","descricaoServico":"Pane seca - Gol","tipoServico":"SOCORRO","formaPagamento":"CARTAO","valorPix":100.00,"valorCartao":110.00,"agendadoPara":"2026-12-14T15:00"}
+                {"clienteNome":"João Souza","clienteTelefone":"11988887777","clienteEmail":"joao@exemplo.com","veiculo":"Gol 2018","descricaoServico":"Pane seca - Gol","tipoServico":"SOCORRO","formaPagamento":"CARTAO","valorPix":100.00,"valorCartao":110.00,"agendadoPara":"2026-12-14T15:00"}
                 [/ABRIR_OS]
                 """;
         OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0200");
@@ -95,7 +102,7 @@ class SessaoAtendimentoTest {
         String resposta = """
                 Vou verificar o sábado.
                 [ABRIR_OS]
-                {"clienteNome":"Maria Silva","clienteContato":"11 99999-0000","descricaoServico":"Troca de bateria","tipoServico":"OFICINA","formaPagamento":"PIX","valorPix":100.00,"valorCartao":110.00,"agendadoPara":"2026-12-12T10:00"}
+                {"clienteNome":"Maria Silva","clienteTelefone":"11 99999-0000","clienteEmail":"maria@exemplo.com","veiculo":"Fiat Uno 2015","descricaoServico":"Troca de bateria","tipoServico":"OFICINA","formaPagamento":"PIX","valorPix":100.00,"valorCartao":110.00,"agendadoPara":"2026-12-12T10:00"}
                 [/ABRIR_OS]
                 """;
         OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0300");
@@ -180,14 +187,46 @@ class SessaoAtendimentoTest {
         assertFalse(llm.ultimaChamada().getFirst().conteudo().contains("Base de conhecimento"));
     }
 
+    @Test
+    void deveInformarMotivoQuandoCapacidadeDoHorarioEstourar() {
+        OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0600");
+        for (int cliente = 1; cliente <= 4; cliente++) {
+            repositorio.salvar(ordemAtiva(cliente, "Veiculo " + cliente));
+        }
+        String resposta = """
+                Vou registrar.
+                [ABRIR_OS]
+                {"clienteNome":"Ana Lima","clienteTelefone":"11 90000-0000","clienteEmail":"ana@exemplo.com","veiculo":"Onix 2020","descricaoServico":"Revisão de chicote","tipoServico":"OFICINA","formaPagamento":"PIX","valorPix":100.00,"valorCartao":110.00,"agendadoPara":"2026-12-14T10:00"}
+                [/ABRIR_OS]
+                """;
+        SessaoAtendimento sessao = sessao(new LlmClientFake(resposta), repositorio);
+
+        RespostaAtendimento resultado = sessao.enviar("Quero agendar segunda às 10h");
+
+        assertTrue(resultado.ordemServico().isEmpty());
+        assertTrue(resultado.texto().contains("Não foi possível abrir a OS"));
+        assertTrue(resultado.texto().contains("capacidade máxima de 4 carros"));
+        assertEquals(4, repositorio.listar().size());
+    }
+
     private static SessaoAtendimento sessao(LlmClientFake llm, OrdemServicoRepositoryFake repositorio) {
         return sessao(llm, repositorio, new BaseConhecimentoRepositoryFake());
     }
 
     private static SessaoAtendimento sessao(LlmClientFake llm, OrdemServicoRepositoryFake repositorio,
                                             BaseConhecimentoRepositoryFake baseConhecimento) {
-        return new AtendimentoService(llm, new AgendamentoService(repositorio), baseConhecimento,
-                CLOCK_SEGUNDA_AS_DEZ).iniciarSessao();
+        return new AtendimentoService(llm,
+                new AgendamentoService(repositorio, new ClienteRepositoryFake()),
+                baseConhecimento, CLOCK_SEGUNDA_AS_DEZ).iniciarSessao();
+    }
+
+    private static OrdemServico ordemAtiva(long clienteId, String veiculo) {
+        Orcamento orcamento = Orcamento.para(
+                new BigDecimal("100.00"), new BigDecimal("110.00"), TipoServico.OFICINA);
+        return new OrdemServico("OS-%04d".formatted(clienteId), clienteId,
+                "Cliente " + clienteId, "11 99999-0000", veiculo, "Serviço",
+                TipoServico.OFICINA, FormaPagamento.PIX, orcamento,
+                LocalDateTime.of(2026, 12, 14, 10, 0), StatusOrdemServico.ABERTA);
     }
 
     private static void assertValor(String esperado, BigDecimal atual) {

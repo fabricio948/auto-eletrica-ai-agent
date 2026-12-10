@@ -28,8 +28,10 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
     private static final String DDL = """
             CREATE TABLE IF NOT EXISTS ordens_servico (
                 id TEXT PRIMARY KEY,
+                cliente_id INTEGER NOT NULL,
                 cliente_nome TEXT NOT NULL,
                 cliente_contato TEXT NOT NULL,
+                veiculo TEXT NOT NULL,
                 descricao_servico TEXT NOT NULL,
                 tipo_servico TEXT NOT NULL,
                 forma_pagamento TEXT NOT NULL,
@@ -42,19 +44,47 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
             """;
 
     private static final String CAMPOS = """
-            id, cliente_nome, cliente_contato, descricao_servico, tipo_servico,
-            forma_pagamento, valor_pix, valor_cartao, taxa_socorro, agendado_para, status
+            id, cliente_id, cliente_nome, cliente_contato, veiculo, descricao_servico,
+            tipo_servico, forma_pagamento, valor_pix, valor_cartao, taxa_socorro,
+            agendado_para, status
             """;
+
+    private static final String FILTRO_ATIVAS = "status IN ('ABERTA', 'EM_ANDAMENTO')";
 
     private final JdbcClient jdbcClient;
 
     public SqliteOrdemServicoRepository(JdbcClient jdbcClient) {
         this.jdbcClient = Objects.requireNonNull(jdbcClient, "jdbcClient não pode ser nulo");
         criarTabela();
+        migrarColunasLegadas();
     }
 
     private void criarTabela() {
         jdbcClient.sql(DDL).update();
+    }
+
+    /**
+     * Bancos criados antes do cadastro de cliente ganham as novas colunas com
+     * valores padrão, preservando os dados já existentes.
+     */
+    private void migrarColunasLegadas() {
+        List<String> colunas = jdbcClient.sql("PRAGMA table_info(ordens_servico)")
+                .query((rs, linha) -> rs.getString("name"))
+                .list();
+        if (!colunas.contains("cliente_id")) {
+            jdbcClient.sql("""
+                            ALTER TABLE ordens_servico
+                            ADD COLUMN cliente_id INTEGER NOT NULL DEFAULT 0
+                            """)
+                    .update();
+        }
+        if (!colunas.contains("veiculo")) {
+            jdbcClient.sql("""
+                            ALTER TABLE ordens_servico
+                            ADD COLUMN veiculo TEXT NOT NULL DEFAULT 'não informado'
+                            """)
+                    .update();
+        }
     }
 
     @Override
@@ -63,14 +93,18 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
 
         jdbcClient.sql("""
                         INSERT INTO ordens_servico (
-                            id, cliente_nome, cliente_contato, descricao_servico, tipo_servico,
-                            forma_pagamento, valor_pix, valor_cartao, taxa_socorro, agendado_para, status)
+                            id, cliente_id, cliente_nome, cliente_contato, veiculo,
+                            descricao_servico, tipo_servico, forma_pagamento, valor_pix,
+                            valor_cartao, taxa_socorro, agendado_para, status)
                         VALUES (
-                            :id, :clienteNome, :clienteContato, :descricaoServico, :tipoServico,
-                            :formaPagamento, :valorPix, :valorCartao, :taxaSocorro, :agendadoPara, :status)
+                            :id, :clienteId, :clienteNome, :clienteContato, :veiculo,
+                            :descricaoServico, :tipoServico, :formaPagamento, :valorPix,
+                            :valorCartao, :taxaSocorro, :agendadoPara, :status)
                         ON CONFLICT(id) DO UPDATE SET
+                            cliente_id = excluded.cliente_id,
                             cliente_nome = excluded.cliente_nome,
                             cliente_contato = excluded.cliente_contato,
+                            veiculo = excluded.veiculo,
                             descricao_servico = excluded.descricao_servico,
                             tipo_servico = excluded.tipo_servico,
                             forma_pagamento = excluded.forma_pagamento,
@@ -81,8 +115,10 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
                             status = excluded.status
                         """)
                 .param("id", ordemServico.id())
+                .param("clienteId", ordemServico.clienteId())
                 .param("clienteNome", ordemServico.clienteNome())
                 .param("clienteContato", ordemServico.clienteContato())
+                .param("veiculo", ordemServico.veiculo())
                 .param("descricaoServico", ordemServico.descricaoServico())
                 .param("tipoServico", ordemServico.tipoServico().name())
                 .param("formaPagamento", ordemServico.formaPagamento().name())
@@ -112,6 +148,23 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
     }
 
     @Override
+    public List<OrdemServico> listarAtivas() {
+        return jdbcClient.sql("SELECT " + CAMPOS + " FROM ordens_servico WHERE "
+                        + FILTRO_ATIVAS + " ORDER BY agendado_para, id")
+                .query(this::mapear)
+                .list();
+    }
+
+    @Override
+    public List<OrdemServico> listarAtivasPorCliente(long clienteId) {
+        return jdbcClient.sql("SELECT " + CAMPOS + " FROM ordens_servico WHERE "
+                        + FILTRO_ATIVAS + " AND cliente_id = :clienteId ORDER BY agendado_para, id")
+                .param("clienteId", clienteId)
+                .query(this::mapear)
+                .list();
+    }
+
+    @Override
     public String proximoId() {
         Integer proximo = jdbcClient.sql("""
                         SELECT COALESCE(MAX(CAST(SUBSTR(id, 4) AS INTEGER)), 0) + 1
@@ -131,8 +184,10 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
 
         return new OrdemServico(
                 rs.getString("id"),
+                rs.getLong("cliente_id"),
                 rs.getString("cliente_nome"),
                 rs.getString("cliente_contato"),
+                rs.getString("veiculo"),
                 rs.getString("descricao_servico"),
                 TipoServico.valueOf(rs.getString("tipo_servico")),
                 FormaPagamento.valueOf(rs.getString("forma_pagamento")),

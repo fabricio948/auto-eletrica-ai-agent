@@ -11,8 +11,10 @@ import java.util.Objects;
  */
 public record OrdemServico(
         String id,
+        long clienteId,
         String clienteNome,
         String clienteContato,
+        String veiculo,
         String descricaoServico,
         TipoServico tipoServico,
         FormaPagamento formaPagamento,
@@ -22,8 +24,12 @@ public record OrdemServico(
 
     public OrdemServico {
         id = exigirTexto(id, "id");
+        if (clienteId < 0) {
+            throw new IllegalArgumentException("clienteId não pode ser negativo: " + clienteId);
+        }
         clienteNome = exigirTexto(clienteNome, "clienteNome");
         clienteContato = exigirTexto(clienteContato, "clienteContato");
+        veiculo = exigirTexto(veiculo, "veiculo");
         descricaoServico = exigirTexto(descricaoServico, "descricaoServico");
         tipoServico = Objects.requireNonNull(tipoServico, "tipoServico não pode ser nulo");
         formaPagamento = Objects.requireNonNull(formaPagamento, "formaPagamento não pode ser nulo");

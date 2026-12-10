@@ -7,5 +7,10 @@ public enum StatusOrdemServico {
     ABERTA,
     EM_ANDAMENTO,
     CONCLUIDA,
-    CANCELADA
+    CANCELADA;
+
+    /** Indica se a OS ainda ocupa agenda e capacidade da oficina. */
+    public boolean estaAtiva() {
+        return this == ABERTA || this == EM_ANDAMENTO;
+    }
 }

@@ -19,7 +19,9 @@ class OrdemServicoTest {
         OrdemServico ordemServico = novaOrdemServico(TipoServico.OFICINA, SEGUNDA_AS_DEZ);
 
         assertEquals("OS-0001", ordemServico.id());
+        assertEquals(1, ordemServico.clienteId());
         assertEquals("Maria Silva", ordemServico.clienteNome());
+        assertEquals("Fiat Uno 2015", ordemServico.veiculo());
         assertEquals(StatusOrdemServico.ABERTA, ordemServico.status());
         assertEquals(FormaPagamento.PIX, ordemServico.formaPagamento());
         assertEquals(SEGUNDA_AS_DEZ, ordemServico.agendadoPara());
@@ -47,17 +49,35 @@ class OrdemServicoTest {
 
         assertAll(
                 () -> assertThrows(IllegalArgumentException.class, () -> new OrdemServico(
-                        " ", "Maria Silva", "11 99999-0000", "Troca de bateria", TipoServico.OFICINA,
+                        " ", 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
+                        "Troca de bateria", TipoServico.OFICINA,
                         FormaPagamento.PIX, orcamento, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)),
                 () -> assertThrows(IllegalArgumentException.class, () -> new OrdemServico(
-                        "OS-0001", " ", "11 99999-0000", "Troca de bateria", TipoServico.OFICINA,
+                        "OS-0001", 1, " ", "11 99999-0000", "Fiat Uno 2015",
+                        "Troca de bateria", TipoServico.OFICINA,
                         FormaPagamento.PIX, orcamento, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)),
                 () -> assertThrows(IllegalArgumentException.class, () -> new OrdemServico(
-                        "OS-0001", "Maria Silva", " ", "Troca de bateria", TipoServico.OFICINA,
+                        "OS-0001", 1, "Maria Silva", " ", "Fiat Uno 2015",
+                        "Troca de bateria", TipoServico.OFICINA,
                         FormaPagamento.PIX, orcamento, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)),
                 () -> assertThrows(IllegalArgumentException.class, () -> new OrdemServico(
-                        "OS-0001", "Maria Silva", "11 99999-0000", " ", TipoServico.OFICINA,
+                        "OS-0001", 1, "Maria Silva", "11 99999-0000", " ",
+                        "Troca de bateria", TipoServico.OFICINA,
+                        FormaPagamento.PIX, orcamento, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)),
+                () -> assertThrows(IllegalArgumentException.class, () -> new OrdemServico(
+                        "OS-0001", 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
+                        " ", TipoServico.OFICINA,
                         FormaPagamento.PIX, orcamento, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)));
+    }
+
+    @Test
+    void deveRecusarClienteIdNegativo() {
+        Orcamento orcamento = Orcamento.para(VALOR_PIX, VALOR_CARTAO, TipoServico.OFICINA);
+
+        assertThrows(IllegalArgumentException.class, () -> new OrdemServico(
+                "OS-0001", -1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
+                "Troca de bateria", TipoServico.OFICINA,
+                FormaPagamento.PIX, orcamento, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA));
     }
 
     @Test
@@ -66,19 +86,24 @@ class OrdemServicoTest {
 
         assertAll(
                 () -> assertThrows(NullPointerException.class, () -> new OrdemServico(
-                        "OS-0001", "Maria Silva", "11 99999-0000", "Troca de bateria", null,
+                        "OS-0001", 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
+                        "Troca de bateria", null,
                         FormaPagamento.PIX, orcamento, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)),
                 () -> assertThrows(NullPointerException.class, () -> new OrdemServico(
-                        "OS-0001", "Maria Silva", "11 99999-0000", "Troca de bateria", TipoServico.OFICINA,
+                        "OS-0001", 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
+                        "Troca de bateria", TipoServico.OFICINA,
                         null, orcamento, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)),
                 () -> assertThrows(NullPointerException.class, () -> new OrdemServico(
-                        "OS-0001", "Maria Silva", "11 99999-0000", "Troca de bateria", TipoServico.OFICINA,
+                        "OS-0001", 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
+                        "Troca de bateria", TipoServico.OFICINA,
                         FormaPagamento.PIX, null, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)),
                 () -> assertThrows(NullPointerException.class, () -> new OrdemServico(
-                        "OS-0001", "Maria Silva", "11 99999-0000", "Troca de bateria", TipoServico.OFICINA,
+                        "OS-0001", 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
+                        "Troca de bateria", TipoServico.OFICINA,
                         FormaPagamento.PIX, orcamento, null, StatusOrdemServico.ABERTA)),
                 () -> assertThrows(NullPointerException.class, () -> new OrdemServico(
-                        "OS-0001", "Maria Silva", "11 99999-0000", "Troca de bateria", TipoServico.OFICINA,
+                        "OS-0001", 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
+                        "Troca de bateria", TipoServico.OFICINA,
                         FormaPagamento.PIX, orcamento, SEGUNDA_AS_DEZ, null)));
     }
 
@@ -89,16 +114,18 @@ class OrdemServicoTest {
 
         assertAll(
                 () -> assertThrows(IllegalArgumentException.class, () -> new OrdemServico(
-                        "OS-0001", "Maria Silva", "11 99999-0000", "Troca de bateria", TipoServico.OFICINA,
+                        "OS-0001", 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
+                        "Troca de bateria", TipoServico.OFICINA,
                         FormaPagamento.PIX, comTaxa, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)),
                 () -> assertThrows(IllegalArgumentException.class, () -> new OrdemServico(
-                        "OS-0001", "Maria Silva", "11 99999-0000", "Pane seca", TipoServico.SOCORRO,
+                        "OS-0001", 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
+                        "Pane seca", TipoServico.SOCORRO,
                         FormaPagamento.PIX, semTaxa, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)));
     }
 
     private static OrdemServico novaOrdemServico(TipoServico tipoServico, LocalDateTime agendadoPara) {
         Orcamento orcamento = Orcamento.para(VALOR_PIX, VALOR_CARTAO, tipoServico);
-        return new OrdemServico("OS-0001", "Maria Silva", "11 99999-0000",
+        return new OrdemServico("OS-0001", 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
                 "Troca de bateria - Fiat Uno", tipoServico, FormaPagamento.PIX,
                 orcamento, agendadoPara, StatusOrdemServico.ABERTA);
     }

@@ -3,6 +3,7 @@ package br.com.mdautoeletrica.infrastructure.config;
 import br.com.mdautoeletrica.application.AgendamentoService;
 import br.com.mdautoeletrica.application.AtendimentoService;
 import br.com.mdautoeletrica.application.BaseConhecimentoRepository;
+import br.com.mdautoeletrica.application.ClienteRepository;
 import br.com.mdautoeletrica.application.ConsultaBaseConhecimentoService;
 import br.com.mdautoeletrica.application.ConsultaOrdensServicoService;
 import br.com.mdautoeletrica.application.LlmClient;
@@ -58,8 +59,9 @@ public class AgentConfiguration {
     }
 
     @Bean
-    AgendamentoService agendamentoService(OrdemServicoRepository repositorio) {
-        return new AgendamentoService(repositorio);
+    AgendamentoService agendamentoService(OrdemServicoRepository repositorio,
+                                          ClienteRepository clientes) {
+        return new AgendamentoService(repositorio, clientes);
     }
 
     @Bean

@@ -35,6 +35,21 @@ public final class OrdemServicoRepositoryFake implements OrdemServicoRepository 
     }
 
     @Override
+    public List<OrdemServico> listarAtivas() {
+        return salvas.values().stream()
+                .filter(ordemServico -> ordemServico.status().estaAtiva())
+                .toList();
+    }
+
+    @Override
+    public List<OrdemServico> listarAtivasPorCliente(long clienteId) {
+        return salvas.values().stream()
+                .filter(ordemServico -> ordemServico.status().estaAtiva())
+                .filter(ordemServico -> ordemServico.clienteId() == clienteId)
+                .toList();
+    }
+
+    @Override
     public String proximoId() {
         return proximoId;
     }
