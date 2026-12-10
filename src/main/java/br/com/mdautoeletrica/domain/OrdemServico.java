@@ -1,0 +1,54 @@
+package br.com.mdautoeletrica.domain;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Objects;
+
+/**
+ * Ordem de Serviço da MD Auto Elétrica.
+ * Imutável; valida campos obrigatórios, o horário comercial do agendamento e
+ * a compatibilidade entre o tipo de serviço e a taxa de socorro do orçamento.
+ */
+public record OrdemServico(
+        String id,
+        String clienteNome,
+        String clienteContato,
+        String descricaoServico,
+        TipoServico tipoServico,
+        FormaPagamento formaPagamento,
+        Orcamento orcamento,
+        LocalDateTime agendadoPara,
+        StatusOrdemServico status) {
+
+    public OrdemServico {
+        id = exigirTexto(id, "id");
+        clienteNome = exigirTexto(clienteNome, "clienteNome");
+        clienteContato = exigirTexto(clienteContato, "clienteContato");
+        descricaoServico = exigirTexto(descricaoServico, "descricaoServico");
+        tipoServico = Objects.requireNonNull(tipoServico, "tipoServico não pode ser nulo");
+        formaPagamento = Objects.requireNonNull(formaPagamento, "formaPagamento não pode ser nulo");
+        orcamento = Objects.requireNonNull(orcamento, "orcamento não pode ser nulo");
+        Objects.requireNonNull(agendadoPara, "agendadoPara não pode ser nulo");
+        status = Objects.requireNonNull(status, "status não pode ser nulo");
+
+        if (!HorarioComercial.estaAberto(agendadoPara)) {
+            throw new IllegalArgumentException(
+                    "agendamento deve estar dentro do horário comercial: " + agendadoPara);
+        }
+
+        BigDecimal taxaEsperada = tipoServico.cobraTaxaSocorro()
+                ? Orcamento.TAXA_SOCORRO
+                : BigDecimal.ZERO;
+        if (orcamento.taxaSocorro().compareTo(taxaEsperada) != 0) {
+            throw new IllegalArgumentException("taxa de socorro " + orcamento.taxaSocorro()
+                    + " é incompatível com o tipo de serviço " + tipoServico);
+        }
+    }
+
+    private static String exigirTexto(String valor, String campo) {
+        if (valor == null || valor.isBlank()) {
+            throw new IllegalArgumentException(campo + " não pode ser vazio");
+        }
+        return valor.trim();
+    }
+}

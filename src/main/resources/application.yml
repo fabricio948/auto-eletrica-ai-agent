@@ -3,6 +3,11 @@ spring:
     name: auto-eletrica-ai-agent
   main:
     web-application-type: none
+  datasource:
+    url: jdbc:sqlite:${SQLITE_DB_PATH:./data/md_auto_eletrica.db}
+    driver-class-name: org.sqlite.JDBC
+    hikari:
+      maximum-pool-size: 1
 
 server:
   port: ${SERVER_PORT:8080}

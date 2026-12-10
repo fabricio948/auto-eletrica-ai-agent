@@ -1,0 +1,105 @@
+package br.com.mdautoeletrica.domain;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import org.junit.jupiter.api.Test;
+
+class OrdemServicoTest {
+
+    private static final LocalDateTime SEGUNDA_AS_DEZ = LocalDateTime.of(2026, 12, 7, 10, 0);
+    private static final BigDecimal VALOR_PIX = new BigDecimal("100.00");
+    private static final BigDecimal VALOR_CARTAO = new BigDecimal("110.00");
+
+    @Test
+    void deveCriarOrdemServicoValida() {
+        OrdemServico ordemServico = novaOrdemServico(TipoServico.OFICINA, SEGUNDA_AS_DEZ);
+
+        assertEquals("OS-0001", ordemServico.id());
+        assertEquals("Maria Silva", ordemServico.clienteNome());
+        assertEquals(StatusOrdemServico.ABERTA, ordemServico.status());
+        assertEquals(FormaPagamento.PIX, ordemServico.formaPagamento());
+        assertEquals(SEGUNDA_AS_DEZ, ordemServico.agendadoPara());
+    }
+
+    @Test
+    void deveRecusarAgendamentoNoFimDeSemana() {
+        LocalDateTime sabado = LocalDateTime.of(2026, 12, 12, 10, 0);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> novaOrdemServico(TipoServico.OFICINA, sabado));
+    }
+
+    @Test
+    void deveRecusarAgendamentoForaDoHorarioComercial() {
+        LocalDateTime horaDoAlmoco = LocalDateTime.of(2026, 12, 7, 12, 30);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> novaOrdemServico(TipoServico.OFICINA, horaDoAlmoco));
+    }
+
+    @Test
+    void deveRecusarCamposObrigatoriosEmBranco() {
+        Orcamento orcamento = Orcamento.para(VALOR_PIX, VALOR_CARTAO, TipoServico.OFICINA);
+
+        assertAll(
+                () -> assertThrows(IllegalArgumentException.class, () -> new OrdemServico(
+                        " ", "Maria Silva", "11 99999-0000", "Troca de bateria", TipoServico.OFICINA,
+                        FormaPagamento.PIX, orcamento, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)),
+                () -> assertThrows(IllegalArgumentException.class, () -> new OrdemServico(
+                        "OS-0001", " ", "11 99999-0000", "Troca de bateria", TipoServico.OFICINA,
+                        FormaPagamento.PIX, orcamento, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)),
+                () -> assertThrows(IllegalArgumentException.class, () -> new OrdemServico(
+                        "OS-0001", "Maria Silva", " ", "Troca de bateria", TipoServico.OFICINA,
+                        FormaPagamento.PIX, orcamento, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)),
+                () -> assertThrows(IllegalArgumentException.class, () -> new OrdemServico(
+                        "OS-0001", "Maria Silva", "11 99999-0000", " ", TipoServico.OFICINA,
+                        FormaPagamento.PIX, orcamento, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)));
+    }
+
+    @Test
+    void deveRecusarValoresNulos() {
+        Orcamento orcamento = Orcamento.para(VALOR_PIX, VALOR_CARTAO, TipoServico.OFICINA);
+
+        assertAll(
+                () -> assertThrows(NullPointerException.class, () -> new OrdemServico(
+                        "OS-0001", "Maria Silva", "11 99999-0000", "Troca de bateria", null,
+                        FormaPagamento.PIX, orcamento, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)),
+                () -> assertThrows(NullPointerException.class, () -> new OrdemServico(
+                        "OS-0001", "Maria Silva", "11 99999-0000", "Troca de bateria", TipoServico.OFICINA,
+                        null, orcamento, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)),
+                () -> assertThrows(NullPointerException.class, () -> new OrdemServico(
+                        "OS-0001", "Maria Silva", "11 99999-0000", "Troca de bateria", TipoServico.OFICINA,
+                        FormaPagamento.PIX, null, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)),
+                () -> assertThrows(NullPointerException.class, () -> new OrdemServico(
+                        "OS-0001", "Maria Silva", "11 99999-0000", "Troca de bateria", TipoServico.OFICINA,
+                        FormaPagamento.PIX, orcamento, null, StatusOrdemServico.ABERTA)),
+                () -> assertThrows(NullPointerException.class, () -> new OrdemServico(
+                        "OS-0001", "Maria Silva", "11 99999-0000", "Troca de bateria", TipoServico.OFICINA,
+                        FormaPagamento.PIX, orcamento, SEGUNDA_AS_DEZ, null)));
+    }
+
+    @Test
+    void deveRecusarTaxaDeSocorroIncompativelComTipoServico() {
+        Orcamento comTaxa = Orcamento.para(VALOR_PIX, VALOR_CARTAO, TipoServico.SOCORRO);
+        Orcamento semTaxa = Orcamento.para(VALOR_PIX, VALOR_CARTAO, TipoServico.OFICINA);
+
+        assertAll(
+                () -> assertThrows(IllegalArgumentException.class, () -> new OrdemServico(
+                        "OS-0001", "Maria Silva", "11 99999-0000", "Troca de bateria", TipoServico.OFICINA,
+                        FormaPagamento.PIX, comTaxa, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)),
+                () -> assertThrows(IllegalArgumentException.class, () -> new OrdemServico(
+                        "OS-0001", "Maria Silva", "11 99999-0000", "Pane seca", TipoServico.SOCORRO,
+                        FormaPagamento.PIX, semTaxa, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)));
+    }
+
+    private static OrdemServico novaOrdemServico(TipoServico tipoServico, LocalDateTime agendadoPara) {
+        Orcamento orcamento = Orcamento.para(VALOR_PIX, VALOR_CARTAO, tipoServico);
+        return new OrdemServico("OS-0001", "Maria Silva", "11 99999-0000",
+                "Troca de bateria - Fiat Uno", tipoServico, FormaPagamento.PIX,
+                orcamento, agendadoPara, StatusOrdemServico.ABERTA);
+    }
+}
