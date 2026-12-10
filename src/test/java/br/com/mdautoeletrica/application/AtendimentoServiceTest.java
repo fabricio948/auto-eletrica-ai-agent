@@ -10,6 +10,7 @@ import br.com.mdautoeletrica.testutil.LlmClientFake;
 import br.com.mdautoeletrica.testutil.OrdemServicoRepositoryFake;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,70 @@ class AtendimentoServiceTest {
         service.iniciarSessao().enviar("Olá");
 
         assertTrue(llm.chamadas().getFirst().getFirst().conteudo().contains("FECHADA"));
+    }
+
+    @Test
+    void deveMontarPromptV2ComIdentidadeEnderecoEscopoESocorro() {
+        AtendimentoService service = service(
+                new LlmClientFake("ok"), clockEm("2026-12-14T13:00:00Z"));
+
+        String prompt = service.promptSistema(LocalDateTime.of(2026, 12, 14, 10, 0));
+
+        assertAll(
+                () -> assertTrue(prompt.contains("assistente virtual da MD Auto Elétrica")),
+                () -> assertTrue(prompt.contains("Nunca finja ser humano")),
+                () -> assertTrue(prompt.contains("Nunca peça senha, cartão, CPF")),
+                () -> assertTrue(prompt.contains("Rua Liro Teles, São Mateus, SP")),
+                () -> assertTrue(prompt.contains("(51) 9911-5355")),
+                () -> assertTrue(prompt.contains("envio de e-mail ainda não está ativo")),
+                () -> assertTrue(prompt.contains("mecânica geral, funilaria, som")),
+                () -> assertTrue(prompt.contains("taxa de deslocamento de R$ 50,00")),
+                () -> assertTrue(prompt.contains("1 ou 2 perguntas por mensagem")),
+                () -> assertTrue(prompt.contains("cheiro de queimado")),
+                () -> assertTrue(prompt.contains("resumo interno estruturado")),
+                () -> assertTrue(prompt.contains("loja ABERTA")),
+                () -> assertTrue(prompt.contains("Data e hora atuais: 2026-12-14T10:00")),
+                () -> assertTrue(prompt.contains("[ABRIR_OS]")));
+    }
+
+    @Test
+    void deveInformarFechamentoNoAlmocoEProximaAberturaNoPrompt() {
+        AtendimentoService service = service(
+                new LlmClientFake("ok"), clockEm("2026-12-14T13:00:00Z"));
+
+        String prompt = service.promptSistema(LocalDateTime.of(2026, 12, 14, 12, 30));
+
+        assertTrue(prompt.contains("loja FECHADA"));
+        assertTrue(prompt.contains("reabre em 14/12/2026 às 13:30"));
+    }
+
+    @Test
+    void deveInformarReaberturaNaSegundaQuandoFechadoNoFimDeSemana() {
+        AtendimentoService service = service(
+                new LlmClientFake("ok"), clockEm("2026-12-19T13:00:00Z"));
+
+        String prompt = service.promptSistema(LocalDateTime.of(2026, 12, 19, 10, 0));
+
+        assertTrue(prompt.contains("loja FECHADA"));
+        assertTrue(prompt.contains("reabre em 21/12/2026 às 08:00"));
+    }
+
+    @Test
+    void deveUsarClockInjetadoNaMontagemDoPrompt() {
+        AtendimentoService service = service(
+                new LlmClientFake("ok"), clockEm("2026-12-14T13:00:00Z"));
+
+        String prompt = service.promptSistema();
+
+        assertTrue(prompt.contains("loja ABERTA"));
+        assertTrue(prompt.contains("Data e hora atuais: 2026-12-14T10:00"));
+    }
+
+    @Test
+    void deveRecusarDataHoraNulaNaMontagemDoPrompt() {
+        AtendimentoService service = service(new LlmClientFake("ok"), Clock.systemUTC());
+
+        assertThrows(NullPointerException.class, () -> service.promptSistema(null));
     }
 
     @Test
