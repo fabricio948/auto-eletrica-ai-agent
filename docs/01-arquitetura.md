@@ -1,13 +1,47 @@
 # 01 — Arquitetura do Agente (MD Auto Elétrica)
 
 ## Visão em Camadas
-- **`cli` / `api`**: Canais de entrada e saída (Fase 1: Terminal CLI; Fase 4: Webhook WhatsApp).
-- **`domain`**: Regras puras de negócio, `record`, `enum` e serviços determinísticos (horário de funcionamento, cálculo Pix vs. Cartão, área de cobertura de socorro). Sem dependência de framework.
-- **`application`**: Casos de uso e portas (`interface`) como `LlmClient`, `KnowledgeRepository` e `EmailNotifier`.
-- **`infrastructure`**: Implementações técnicas (Groq via `RestClient`, SQLite/RAG, envio de e-mail, configurações Spring).
+
+```text
+cli  ->  application  ->  domain  <-  infrastructure
+```
+
+- **`cli`**: canal de entrada e saída no terminal. Contém o `ChatCliRunner`, que implementa `CommandLineRunner` e expõe os comandos `/os`, `/rag <termo>` e `sair`/`exit`.
+- **`application`**: casos de uso e portas. Orquestra atendimento, agendamento, consultas e RAG, sem depender de Spring ou de um provedor de LLM específico.
+- **`domain`**: regras puras de negócio em Java 25, sem framework ou JDBC. Valida horário comercial, orçamento, taxa de socorro e integridade da Ordem de Serviço.
+- **`infrastructure`**: adaptadores técnicos — Groq via `RestClient`, persistência SQLite (OS e base de conhecimento FTS5), seed inicial e configuração Spring.
+
+## Principais tipos
+
+| Camada | Tipos |
+|---|---|
+| `cli` | `ChatCliRunner` |
+| `application` | `AtendimentoService`, `SessaoAtendimento`, `AgendamentoService`, `ConsultaOrdensServicoService`, `ConsultaBaseConhecimentoService`, `ExtratorIntencaoAberturaOs` |
+| `application` (portas) | `LlmClient`, `OrdemServicoRepository`, `BaseConhecimentoRepository` |
+| `domain` | `HorarioComercial`, `Orcamento`, `OrdemServico`, `TipoServico`, `FormaPagamento`, `StatusOrdemServico`, `DocumentoConhecimento` |
+| `infrastructure` | `GroqLlmClient`, `GroqProperties`, `AgentConfiguration`, `SqliteOrdemServicoRepository`, `SqliteBaseConhecimentoRepository`, `BaseConhecimentoSeeder` |
+
+## Fluxo de uma mensagem
+
+1. O `ChatCliRunner` lê a mensagem do cliente.
+2. `SessaoAtendimento` recupera os documentos mais relevantes da base de conhecimento (`buscarRelevantes`).
+3. O prompt de sistema v2 é montado com a situação da loja, data/hora atuais (`Clock`) e o contexto RAG.
+4. `LlmClient` (Groq) gera a resposta.
+5. Se houver o bloco `[ABRIR_OS]`, `ExtratorIntencaoAberturaOs` faz o parsing determinístico do JSON.
+6. O domínio valida horário, tipo de serviço e taxa; o sistema calcula os totais com `BigDecimal`.
+7. `AgendamentoService` persiste a Ordem de Serviço no SQLite.
 
 ## Roadmap
-1. **Fase 1:** Chat CLI no terminal + Groq + regras de horário e prompt enxuto.
-2. **Fase 2:** SQLite para base de conhecimento (RAG), catálogo de serviços e preços (Pix vs. Cartão).
-3. **Fase 3:** Cadastro/login de cliente, agendamento com ID de Ordem de Serviço e envio de e-mail de confirmação/relatório.
-4. **Fase 4:** Integração com WhatsApp reutilizando o mesmo `AgentOrchestratorService`.
+
+### Concluído
+
+- **Etapa 1:** chat CLI no terminal + Groq + regras de horário e prompt.
+- **Etapa 2:** Ordem de Serviço com validação no domínio e persistência SQLite.
+- **Etapa 3:** base de conhecimento RAG com SQLite FTS5 e seed idempotente.
+- **Prompt v2:** identidade, endereço, escopo, segurança, tom, encaminhamento humano e parcelamento no cartão (até 5x sem juros).
+
+### Próximas etapas
+
+- **Verificação de agenda** antes de confirmar o horário de um agendamento.
+- **Envio de e-mail** de confirmação/relatório (enquanto não estiver ativo, o agendamento apenas fica registrado).
+- **Integração com WhatsApp**, reutilizando os mesmos casos de uso da camada `application`.

@@ -1,9 +1,19 @@
 # 03 — Separação entre Prompt e Regras Determinísticas
 
 ## Por que não colocar tudo no prompt?
+
 - Prompts gigantes aumentam custo/latência e fazem o LLM errar contas ou inventar status.
+- Regras que envolvem dinheiro, horário ou persistência devem ser determinísticas e testáveis.
 
 ## Divisão de Responsabilidades
-1. **`system-prompt.md`**: Identidade da MD Auto Elétrica, tom descontraído em até 4 linhas, lista numerada em etapas, bloqueio de dados sensíveis, taxa fixa de socorro (R$ 50,00) e protocolo de encaminhamento humano.
-2. **Código Java (`domain`)**: Verificação real de horário comercial (seg-sex 08:00–12:00 e 13:30–18:00), área de cobertura e cálculo financeiro com `BigDecimal`.
-3. **SQLite (Fase 2+)**: Catálogo de serviços, preços Pix/Cartão, clientes, ordens de serviço e conhecimento técnico.
+
+1. **Prompt v2 (`application/AtendimentoService`)**: identidade de assistente virtual, privacidade (nunca pedir senha/cartão/CPF), endereço e contato humano, escopo de serviços, horário de funcionamento, condução gradual, política de socorro, segurança, tom e encaminhamento humano com resumo estruturado. O prompt recebe a data/hora atuais e a situação da loja via `Clock`.
+2. **Código Java (`domain`)**: verificação real de horário comercial (seg–sex `08:00–12:00` e `13:30–18:00`, fechado no almoço e após as 18:00), validação da Ordem de Serviço, cálculo de totais com `BigDecimal` e taxa de deslocamento/socorro de **R$ 50,00** apenas para `TipoServico.SOCORRO`.
+3. **Protocolo determinístico de OS (`application`)**: o LLM emite o bloco `[ABRIR_OS]` com JSON; `ExtratorIntencaoAberturaOs` faz o parsing, o domínio valida e o sistema calcula os totais. O modelo nunca calcula valores nem inventa preços, prazos ou disponibilidade.
+4. **SQLite (`infrastructure`)**: Ordens de Serviço e base de conhecimento RAG com FTS5. O seed de conhecimento é idempotente (só popula com a base vazia) e a consulta do cliente é sanitizada antes do `MATCH`.
+
+## Pagamento
+
+- Pix ou Cartão.
+- Cartão de crédito: **até 5x sem juros**; acima de 5x há juros, com taxa de referência (24%) sempre confirmada pela equipe/sistema.
+- O LLM não define valores fechados de peças/serviços; apenas o sistema calcula os totais da OS.
