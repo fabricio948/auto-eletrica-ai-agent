@@ -34,25 +34,32 @@ public final class AtendimentoService {
 
     private final LlmClient llmClient;
     private final AgendamentoService agendamentoService;
+    private final BaseConhecimentoRepository baseConhecimento;
     private final Clock clock;
     private final ExtratorIntencaoAberturaOs extrator;
 
-    public AtendimentoService(LlmClient llmClient, AgendamentoService agendamentoService, Clock clock) {
-        this(llmClient, agendamentoService, clock, new ExtratorIntencaoAberturaOs());
+    public AtendimentoService(LlmClient llmClient, AgendamentoService agendamentoService,
+                              BaseConhecimentoRepository baseConhecimento, Clock clock) {
+        this(llmClient, agendamentoService, baseConhecimento, clock,
+                new ExtratorIntencaoAberturaOs());
     }
 
-    AtendimentoService(LlmClient llmClient, AgendamentoService agendamentoService, Clock clock,
+    AtendimentoService(LlmClient llmClient, AgendamentoService agendamentoService,
+                       BaseConhecimentoRepository baseConhecimento, Clock clock,
                        ExtratorIntencaoAberturaOs extrator) {
         this.llmClient = Objects.requireNonNull(llmClient, "llmClient não pode ser nulo");
         this.agendamentoService = Objects.requireNonNull(agendamentoService,
                 "agendamentoService não pode ser nulo");
+        this.baseConhecimento = Objects.requireNonNull(baseConhecimento,
+                "baseConhecimento não pode ser nula");
         this.clock = Objects.requireNonNull(clock, "clock não pode ser nulo");
         this.extrator = Objects.requireNonNull(extrator, "extrator não pode ser nulo");
     }
 
     /** Inicia uma nova sessão de conversa, com histórico próprio. */
     public SessaoAtendimento iniciarSessao() {
-        return new SessaoAtendimento(llmClient, agendamentoService, extrator, this::promptSistema);
+        return new SessaoAtendimento(llmClient, agendamentoService, baseConhecimento, extrator,
+                this::promptSistema);
     }
 
     String promptSistema() {

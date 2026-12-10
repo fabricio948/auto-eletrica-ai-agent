@@ -7,13 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import br.com.mdautoeletrica.application.AgendamentoService;
 import br.com.mdautoeletrica.application.AtendimentoService;
+import br.com.mdautoeletrica.application.ConsultaBaseConhecimentoService;
 import br.com.mdautoeletrica.application.ConsultaOrdensServicoService;
 import br.com.mdautoeletrica.application.SessaoAtendimento;
+import br.com.mdautoeletrica.domain.DocumentoConhecimento;
 import br.com.mdautoeletrica.domain.FormaPagamento;
 import br.com.mdautoeletrica.domain.Orcamento;
 import br.com.mdautoeletrica.domain.OrdemServico;
 import br.com.mdautoeletrica.domain.StatusOrdemServico;
 import br.com.mdautoeletrica.domain.TipoServico;
+import br.com.mdautoeletrica.testutil.BaseConhecimentoRepositoryFake;
 import br.com.mdautoeletrica.testutil.LlmClientFake;
 import br.com.mdautoeletrica.testutil.OrdemServicoRepositoryFake;
 import java.io.BufferedReader;
@@ -125,23 +128,82 @@ class ChatCliRunnerTest {
     }
 
     @Test
+    void deveListarDocumentosDaBaseDeConhecimentoComComandoRag() {
+        BaseConhecimentoRepositoryFake baseConhecimento = new BaseConhecimentoRepositoryFake();
+        baseConhecimento.salvar(DocumentoConhecimento.novo(
+                "Bateria: teste, carga e troca",
+                "Serviços",
+                "Testamos e trocamos baterias de carros e utilitários."));
+        LlmClientFake llm = new LlmClientFake("não deveria responder");
+        Saida saida = new Saida();
+
+        executar(fluxo(llm, new OrdemServicoRepositoryFake("OS-0001"), baseConhecimento),
+                "/rag bateria\nsair\n", saida);
+
+        String texto = saida.conteudo();
+        assertTrue(texto.contains("Documentos recuperados para \"bateria\""));
+        assertTrue(texto.contains("Bateria: teste, carga e troca"));
+        assertTrue(texto.contains("[Serviços]"));
+        assertTrue(llm.chamadas().isEmpty());
+    }
+
+    @Test
+    void deveInformarQuandoNenhumDocumentoForEncontradoNoRag() {
+        LlmClientFake llm = new LlmClientFake("não deveria responder");
+        Saida saida = new Saida();
+
+        executar(fluxo(llm, new OrdemServicoRepositoryFake("OS-0001")),
+                "/rag helicóptero\nsair\n", saida);
+
+        assertTrue(saida.conteudo().contains("Nenhum documento encontrado para \"helicóptero\"."));
+        assertTrue(llm.chamadas().isEmpty());
+    }
+
+    @Test
+    void deveExplicarUsoDoComandoRagSemTermo() {
+        LlmClientFake llm = new LlmClientFake("não deveria responder");
+        Saida saida = new Saida();
+
+        executar(fluxo(llm, new OrdemServicoRepositoryFake("OS-0001")), "/rag\nsair\n", saida);
+
+        assertTrue(saida.conteudo().contains("Uso: /rag <termo>"));
+        assertTrue(llm.chamadas().isEmpty());
+    }
+
+    @Test
     void deveRecusarDependenciasNulas() {
+        BaseConhecimentoRepositoryFake baseConhecimento = new BaseConhecimentoRepositoryFake();
         AtendimentoService atendimento = new AtendimentoService(
                 new LlmClientFake("ok"),
                 new AgendamentoService(new OrdemServicoRepositoryFake("OS-0001")),
+                baseConhecimento,
                 CLOCK);
         ConsultaOrdensServicoService consulta = new ConsultaOrdensServicoService(
                 new OrdemServicoRepositoryFake("OS-0001"));
+        ConsultaBaseConhecimentoService consultaBase =
+                new ConsultaBaseConhecimentoService(baseConhecimento);
 
-        assertThrows(NullPointerException.class, () -> new ChatCliRunner(null, consulta));
-        assertThrows(NullPointerException.class, () -> new ChatCliRunner(atendimento, null));
+        assertThrows(NullPointerException.class,
+                () -> new ChatCliRunner(null, consulta, consultaBase));
+        assertThrows(NullPointerException.class,
+                () -> new ChatCliRunner(atendimento, null, consultaBase));
+        assertThrows(NullPointerException.class,
+                () -> new ChatCliRunner(atendimento, consulta, null));
     }
 
     private static Fluxo fluxo(LlmClientFake llm, OrdemServicoRepositoryFake repositorio) {
+        return fluxo(llm, repositorio, new BaseConhecimentoRepositoryFake());
+    }
+
+    private static Fluxo fluxo(LlmClientFake llm, OrdemServicoRepositoryFake repositorio,
+                               BaseConhecimentoRepositoryFake baseConhecimento) {
         AtendimentoService atendimento = new AtendimentoService(
-                llm, new AgendamentoService(repositorio), CLOCK);
+                llm, new AgendamentoService(repositorio), baseConhecimento, CLOCK);
         ConsultaOrdensServicoService consulta = new ConsultaOrdensServicoService(repositorio);
-        return new Fluxo(new ChatCliRunner(atendimento, consulta), atendimento.iniciarSessao());
+        ConsultaBaseConhecimentoService consultaBase =
+                new ConsultaBaseConhecimentoService(baseConhecimento);
+        return new Fluxo(new ChatCliRunner(atendimento, consulta, consultaBase),
+                atendimento.iniciarSessao());
     }
 
     private static void executar(Fluxo fluxo, String textoEntrada, Saida saida) {

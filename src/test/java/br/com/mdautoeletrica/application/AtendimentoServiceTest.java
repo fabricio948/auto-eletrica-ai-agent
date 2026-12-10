@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import br.com.mdautoeletrica.testutil.BaseConhecimentoRepositoryFake;
 import br.com.mdautoeletrica.testutil.LlmClientFake;
 import br.com.mdautoeletrica.testutil.OrdemServicoRepositoryFake;
 import java.time.Clock;
@@ -46,20 +47,28 @@ class AtendimentoServiceTest {
     @Test
     void deveRecusarDependenciasNulas() {
         LlmClient llm = new LlmClientFake("ok");
-        AgendamentoService agendamento = new AgendamentoService(new OrdemServicoRepositoryFake("OS-0001"));
+        AgendamentoService agendamento = new AgendamentoService(
+                new OrdemServicoRepositoryFake("OS-0001"));
+        BaseConhecimentoRepository baseConhecimento = new BaseConhecimentoRepositoryFake();
 
         assertAll(
                 () -> assertThrows(NullPointerException.class,
-                        () -> new AtendimentoService(null, agendamento, Clock.systemUTC())),
+                        () -> new AtendimentoService(
+                                null, agendamento, baseConhecimento, Clock.systemUTC())),
                 () -> assertThrows(NullPointerException.class,
-                        () -> new AtendimentoService(llm, null, Clock.systemUTC())),
+                        () -> new AtendimentoService(
+                                llm, null, baseConhecimento, Clock.systemUTC())),
                 () -> assertThrows(NullPointerException.class,
-                        () -> new AtendimentoService(llm, agendamento, null)));
+                        () -> new AtendimentoService(
+                                llm, agendamento, null, Clock.systemUTC())),
+                () -> assertThrows(NullPointerException.class,
+                        () -> new AtendimentoService(llm, agendamento, baseConhecimento, null)));
     }
 
     private static AtendimentoService service(LlmClient llm, Clock clock) {
         return new AtendimentoService(
-                llm, new AgendamentoService(new OrdemServicoRepositoryFake("OS-0001")), clock);
+                llm, new AgendamentoService(new OrdemServicoRepositoryFake("OS-0001")),
+                new BaseConhecimentoRepositoryFake(), clock);
     }
 
     private static Clock clockEm(String instanteUtc) {

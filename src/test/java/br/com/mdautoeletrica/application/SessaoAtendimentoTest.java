@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import br.com.mdautoeletrica.domain.DocumentoConhecimento;
 import br.com.mdautoeletrica.domain.OrdemServico;
 import br.com.mdautoeletrica.domain.StatusOrdemServico;
+import br.com.mdautoeletrica.testutil.BaseConhecimentoRepositoryFake;
 import br.com.mdautoeletrica.testutil.LlmClientFake;
 import br.com.mdautoeletrica.testutil.OrdemServicoRepositoryFake;
 import java.math.BigDecimal;
@@ -149,9 +151,43 @@ class SessaoAtendimentoTest {
         assertTrue(llm.chamadas().isEmpty());
     }
 
+    @Test
+    void deveIncluirContextoRecuperadoDaBaseDeConhecimentoNoPromptDoLlm() {
+        BaseConhecimentoRepositoryFake baseConhecimento = new BaseConhecimentoRepositoryFake();
+        baseConhecimento.salvar(DocumentoConhecimento.novo(
+                "Política de socorro",
+                "Atendimento",
+                "O socorro no local tem taxa fixa de R$ 50,00."));
+        LlmClientFake llm = new LlmClientFake("A taxa de socorro é R$ 50,00.");
+
+        SessaoAtendimento sessao = sessao(
+                llm, new OrdemServicoRepositoryFake("OS-0001"), baseConhecimento);
+        sessao.enviar("Quanto custa o socorro?");
+
+        MensagemLlm prompt = llm.ultimaChamada().getFirst();
+        assertEquals(PapelMensagem.SISTEMA, prompt.papel());
+        assertTrue(prompt.conteudo().contains("Base de conhecimento da MD Auto Elétrica"));
+        assertTrue(prompt.conteudo().contains("Política de socorro"));
+        assertTrue(prompt.conteudo().contains("taxa fixa de R$ 50,00"));
+    }
+
+    @Test
+    void naoDeveIncluirContextoQuandoNaoHouverDocumentosRelevantes() {
+        LlmClientFake llm = new LlmClientFake("Olá! Como posso ajudar?");
+
+        sessao(llm, new OrdemServicoRepositoryFake("OS-0001")).enviar("Oi");
+
+        assertFalse(llm.ultimaChamada().getFirst().conteudo().contains("Base de conhecimento"));
+    }
+
     private static SessaoAtendimento sessao(LlmClientFake llm, OrdemServicoRepositoryFake repositorio) {
-        return new AtendimentoService(llm, new AgendamentoService(repositorio), CLOCK_SEGUNDA_AS_DEZ)
-                .iniciarSessao();
+        return sessao(llm, repositorio, new BaseConhecimentoRepositoryFake());
+    }
+
+    private static SessaoAtendimento sessao(LlmClientFake llm, OrdemServicoRepositoryFake repositorio,
+                                            BaseConhecimentoRepositoryFake baseConhecimento) {
+        return new AtendimentoService(llm, new AgendamentoService(repositorio), baseConhecimento,
+                CLOCK_SEGUNDA_AS_DEZ).iniciarSessao();
     }
 
     private static void assertValor(String esperado, BigDecimal atual) {
