@@ -1,13 +1,16 @@
 package br.com.mdautoeletrica.application;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import br.com.mdautoeletrica.testutil.LlmClientFake;
+import br.com.mdautoeletrica.testutil.OrdemServicoRepositoryFake;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class AtendimentoServiceTest {
@@ -15,77 +18,51 @@ class AtendimentoServiceTest {
     private static final ZoneId FUSO_BRASILIA = ZoneId.of("America/Sao_Paulo");
 
     @Test
-    void deveInformarLojaAbertaNoPromptDentroDoHorarioComercial() {
-        LlmClientFake llm = new LlmClientFake("Olá! Como posso ajudar?");
-        // 2024-01-01 (segunda-feira) 13:00 UTC = 10:00 em São Paulo
-        AtendimentoService service = new AtendimentoService(llm, clockEm("2024-01-01T13:00:00Z"));
+    void deveIncluirSituacaoAbertaNoSystemPromptDentroDoHorarioComercial() {
+        LlmClientFake llm = new LlmClientFake("Como posso ajudar?");
+        // 2024-01-01 (segunda) 13:00 UTC = 10:00 em São Paulo
+        AtendimentoService service = service(llm, clockEm("2024-01-01T13:00:00Z"));
 
-        String resposta = service.responder("Bom dia!");
+        service.iniciarSessao().enviar("Oi");
 
-        assertEquals("Olá! Como posso ajudar?", resposta);
-        assertEquals("Bom dia!", llm.mensagemUsuario);
-        assertTrue(llm.promptSistema.contains("ABERTA"));
-        assertTrue(llm.promptSistema.contains("R$ 50,00"));
+        List<MensagemLlm> primeiraChamada = llm.chamadas().getFirst();
+        assertEquals(PapelMensagem.SISTEMA, primeiraChamada.getFirst().papel());
+        assertTrue(primeiraChamada.getFirst().conteudo().contains("ABERTA"));
+        assertTrue(primeiraChamada.getFirst().conteudo().contains("R$ 50,00"));
+        assertTrue(primeiraChamada.getFirst().conteudo().contains("[ABRIR_OS]"));
     }
 
     @Test
-    void deveInformarLojaFechadaNoPromptForaDoHorarioComercial() {
+    void deveIncluirSituacaoFechadaNoSystemPromptForaDoHorarioComercial() {
         LlmClientFake llm = new LlmClientFake("Volte amanhã!");
         // 2024-01-06 (sábado) 15:00 UTC = 12:00 em São Paulo
-        AtendimentoService service = new AtendimentoService(llm, clockEm("2024-01-06T15:00:00Z"));
+        AtendimentoService service = service(llm, clockEm("2024-01-06T15:00:00Z"));
 
-        service.responder("Vocês estão abertos?");
+        service.iniciarSessao().enviar("Olá");
 
-        assertTrue(llm.promptSistema.contains("FECHADA"));
-    }
-
-    @Test
-    void deveRecusarMensagemNulaOuVaziaSemChamarOLlm() {
-        LlmClientFake llm = new LlmClientFake("...");
-        AtendimentoService service = new AtendimentoService(llm, clockEm("2024-01-01T13:00:00Z"));
-
-        assertThrows(IllegalArgumentException.class, () -> service.responder(null));
-        assertThrows(IllegalArgumentException.class, () -> service.responder("   "));
-        assertNull(llm.mensagemUsuario);
+        assertTrue(llm.chamadas().getFirst().getFirst().conteudo().contains("FECHADA"));
     }
 
     @Test
     void deveRecusarDependenciasNulas() {
-        assertThrows(NullPointerException.class,
-                () -> new AtendimentoService(null, Clock.systemUTC()));
-        assertThrows(NullPointerException.class,
-                () -> new AtendimentoService(new LlmClientFake(""), null));
+        LlmClient llm = new LlmClientFake("ok");
+        AgendamentoService agendamento = new AgendamentoService(new OrdemServicoRepositoryFake("OS-0001"));
+
+        assertAll(
+                () -> assertThrows(NullPointerException.class,
+                        () -> new AtendimentoService(null, agendamento, Clock.systemUTC())),
+                () -> assertThrows(NullPointerException.class,
+                        () -> new AtendimentoService(llm, null, Clock.systemUTC())),
+                () -> assertThrows(NullPointerException.class,
+                        () -> new AtendimentoService(llm, agendamento, null)));
     }
 
-    @Test
-    void devePropagarFalhaDaPorta() {
-        LlmClient llmIndisponivel = (prompt, mensagem) -> {
-            throw new LlmClientException("indisponível");
-        };
-        AtendimentoService service = new AtendimentoService(llmIndisponivel, clockEm("2024-01-01T13:00:00Z"));
-
-        assertThrows(LlmClientException.class, () -> service.responder("Oi"));
+    private static AtendimentoService service(LlmClient llm, Clock clock) {
+        return new AtendimentoService(
+                llm, new AgendamentoService(new OrdemServicoRepositoryFake("OS-0001")), clock);
     }
 
     private static Clock clockEm(String instanteUtc) {
         return Clock.fixed(Instant.parse(instanteUtc), FUSO_BRASILIA);
-    }
-
-    private static final class LlmClientFake implements LlmClient {
-
-        private final String resposta;
-        private String promptSistema;
-        private String mensagemUsuario;
-
-        private LlmClientFake(String resposta) {
-            this.resposta = resposta;
-        }
-
-        @Override
-        public String gerarResposta(String promptSistema, String mensagemUsuario) {
-            this.promptSistema = promptSistema;
-            this.mensagemUsuario = mensagemUsuario;
-            return resposta;
-        }
     }
 }

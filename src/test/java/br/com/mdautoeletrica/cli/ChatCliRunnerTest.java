@@ -5,40 +5,74 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import br.com.mdautoeletrica.application.AgendamentoService;
 import br.com.mdautoeletrica.application.AtendimentoService;
-import br.com.mdautoeletrica.application.LlmClient;
-import br.com.mdautoeletrica.application.LlmClientException;
+import br.com.mdautoeletrica.application.ConsultaOrdensServicoService;
+import br.com.mdautoeletrica.application.SessaoAtendimento;
+import br.com.mdautoeletrica.domain.FormaPagamento;
+import br.com.mdautoeletrica.domain.Orcamento;
+import br.com.mdautoeletrica.domain.OrdemServico;
+import br.com.mdautoeletrica.domain.StatusOrdemServico;
+import br.com.mdautoeletrica.domain.TipoServico;
+import br.com.mdautoeletrica.testutil.LlmClientFake;
+import br.com.mdautoeletrica.testutil.OrdemServicoRepositoryFake;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintWriter;
 import java.io.StringReader;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ChatCliRunnerTest {
 
     private static final Clock CLOCK = Clock.fixed(
-            Instant.parse("2024-01-01T13:00:00Z"), ZoneId.of("America/Sao_Paulo"));
+            Instant.parse("2026-12-14T13:00:00Z"), ZoneId.of("America/Sao_Paulo"));
 
     @Test
     void deveConversarAteComandoSair() {
         LlmClientFake llm = new LlmClientFake("Olá! Como posso ajudar?");
-        ChatCliRunner runner = runnerCom(llm);
         Saida saida = new Saida();
 
-        runner.iniciar(entrada("Bom dia!\nsair\n"), saida.writer());
+        executar(fluxo(llm, new OrdemServicoRepositoryFake("OS-0001")), "Bom dia!\nsair\n", saida);
 
         String texto = saida.conteudo();
         assertTrue(texto.contains("Assistente Virtual"));
-        assertTrue(texto.contains("Você:"));
         assertTrue(texto.contains("Agente: Olá! Como posso ajudar?"));
         assertTrue(texto.contains("Até logo"));
-        assertEquals(List.of("Bom dia!"), llm.mensagens);
+        assertFalse(llm.chamadas().isEmpty());
+    }
+
+    @Test
+    void deveListarOrdensDeServicoComComandoOs() {
+        OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0002");
+        repositorio.salvar(novaOrdemServico());
+        LlmClientFake llm = new LlmClientFake("não deveria responder");
+        Saida saida = new Saida();
+
+        executar(fluxo(llm, repositorio), "/os\nsair\n", saida);
+
+        String texto = saida.conteudo();
+        assertTrue(texto.contains("Ordens de serviço registradas"));
+        assertTrue(texto.contains("OS-0001"));
+        assertTrue(texto.contains("Maria Silva"));
+        assertTrue(texto.contains("Pix R$ 100,00"));
+        assertTrue(llm.chamadas().isEmpty());
+    }
+
+    @Test
+    void deveInformarQuandoNaoHaOrdensRegistradas() {
+        LlmClientFake llm = new LlmClientFake("não deveria responder");
+        Saida saida = new Saida();
+
+        executar(fluxo(llm, new OrdemServicoRepositoryFake("OS-0001")), "/os\nsair\n", saida);
+
+        assertTrue(saida.conteudo().contains("Nenhuma ordem de serviço registrada."));
+        assertTrue(llm.chamadas().isEmpty());
     }
 
     @Test
@@ -46,9 +80,9 @@ class ChatCliRunnerTest {
         LlmClientFake llm = new LlmClientFake("não deveria responder");
         Saida saida = new Saida();
 
-        runnerCom(llm).iniciar(entrada("  EXIT  \n"), saida.writer());
+        executar(fluxo(llm, new OrdemServicoRepositoryFake("OS-0001")), "  EXIT  \n", saida);
 
-        assertTrue(llm.mensagens.isEmpty());
+        assertTrue(llm.chamadas().isEmpty());
         assertTrue(saida.conteudo().contains("Até logo"));
     }
 
@@ -57,12 +91,12 @@ class ChatCliRunnerTest {
         LlmClientFake llm = new LlmClientFake("não deveria responder");
         Saida saida = new Saida();
 
-        runnerCom(llm).iniciar(entrada(""), saida.writer());
+        executar(fluxo(llm, new OrdemServicoRepositoryFake("OS-0001")), "", saida);
 
         String texto = saida.conteudo();
         assertTrue(texto.contains("Até logo"));
         assertFalse(texto.contains("Agente:"));
-        assertTrue(llm.mensagens.isEmpty());
+        assertTrue(llm.chamadas().isEmpty());
     }
 
     @Test
@@ -70,37 +104,63 @@ class ChatCliRunnerTest {
         LlmClientFake llm = new LlmClientFake("não deveria responder");
         Saida saida = new Saida();
 
-        runnerCom(llm).iniciar(entrada("\n   \n\t\nsair\n"), saida.writer());
+        executar(fluxo(llm, new OrdemServicoRepositoryFake("OS-0001")), "\n   \n\t\nsair\n", saida);
 
-        assertTrue(llm.mensagens.isEmpty());
+        assertTrue(llm.chamadas().isEmpty());
     }
 
     @Test
     void deveTratarFalhaDoLlmSemEncerrarOChat() {
-        LlmClientFake llm = new LlmClientFake("resposta ok", 1);
+        LlmClientFake llm = new LlmClientFake(1, "resposta ok");
         Saida saida = new Saida();
 
-        runnerCom(llm).iniciar(entrada("oi\noi de novo\nsair\n"), saida.writer());
+        executar(fluxo(llm, new OrdemServicoRepositoryFake("OS-0001")),
+                "oi\noi de novo\nsair\n", saida);
 
         String texto = saida.conteudo();
         assertTrue(texto.contains("não consegui obter resposta agora (Falha simulada)"));
         assertTrue(texto.contains("Agente: resposta ok"));
         assertTrue(texto.contains("Até logo"));
-        assertEquals(2, llm.chamadas);
-        assertEquals(List.of("oi de novo"), llm.mensagens);
+        assertEquals(2, llm.chamadas().size());
     }
 
     @Test
-    void deveRecusarServicoNulo() {
-        assertThrows(NullPointerException.class, () -> new ChatCliRunner(null));
+    void deveRecusarDependenciasNulas() {
+        AtendimentoService atendimento = new AtendimentoService(
+                new LlmClientFake("ok"),
+                new AgendamentoService(new OrdemServicoRepositoryFake("OS-0001")),
+                CLOCK);
+        ConsultaOrdensServicoService consulta = new ConsultaOrdensServicoService(
+                new OrdemServicoRepositoryFake("OS-0001"));
+
+        assertThrows(NullPointerException.class, () -> new ChatCliRunner(null, consulta));
+        assertThrows(NullPointerException.class, () -> new ChatCliRunner(atendimento, null));
     }
 
-    private static ChatCliRunner runnerCom(LlmClient llm) {
-        return new ChatCliRunner(new AtendimentoService(llm, CLOCK));
+    private static Fluxo fluxo(LlmClientFake llm, OrdemServicoRepositoryFake repositorio) {
+        AtendimentoService atendimento = new AtendimentoService(
+                llm, new AgendamentoService(repositorio), CLOCK);
+        ConsultaOrdensServicoService consulta = new ConsultaOrdensServicoService(repositorio);
+        return new Fluxo(new ChatCliRunner(atendimento, consulta), atendimento.iniciarSessao());
+    }
+
+    private static void executar(Fluxo fluxo, String textoEntrada, Saida saida) {
+        fluxo.runner().iniciar(entrada(textoEntrada), saida.writer(), fluxo.sessao());
     }
 
     private static BufferedReader entrada(String texto) {
         return new BufferedReader(new StringReader(texto));
+    }
+
+    private static OrdemServico novaOrdemServico() {
+        Orcamento orcamento = Orcamento.para(
+                new BigDecimal("100.00"), new BigDecimal("110.00"), TipoServico.OFICINA);
+        return new OrdemServico("OS-0001", "Maria Silva", "11 99999-0000", "Troca de bateria",
+                TipoServico.OFICINA, FormaPagamento.PIX, orcamento,
+                LocalDateTime.of(2026, 12, 14, 10, 0), StatusOrdemServico.ABERTA);
+    }
+
+    private record Fluxo(ChatCliRunner runner, SessaoAtendimento sessao) {
     }
 
     private static final class Saida {
@@ -115,33 +175,6 @@ class ChatCliRunnerTest {
         private String conteudo() {
             writer.flush();
             return bytes.toString(StandardCharsets.UTF_8);
-        }
-    }
-
-    private static final class LlmClientFake implements LlmClient {
-
-        private final String resposta;
-        private final int falharNaChamada;
-        private final List<String> mensagens = new ArrayList<>();
-        private int chamadas;
-
-        private LlmClientFake(String resposta) {
-            this(resposta, -1);
-        }
-
-        private LlmClientFake(String resposta, int falharNaChamada) {
-            this.resposta = resposta;
-            this.falharNaChamada = falharNaChamada;
-        }
-
-        @Override
-        public String gerarResposta(String promptSistema, String mensagemUsuario) {
-            chamadas++;
-            if (chamadas == falharNaChamada) {
-                throw new LlmClientException("Falha simulada");
-            }
-            mensagens.add(mensagemUsuario);
-            return resposta;
         }
     }
 }

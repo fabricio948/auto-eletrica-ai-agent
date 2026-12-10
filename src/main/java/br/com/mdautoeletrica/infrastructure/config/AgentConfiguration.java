@@ -2,6 +2,7 @@ package br.com.mdautoeletrica.infrastructure.config;
 
 import br.com.mdautoeletrica.application.AgendamentoService;
 import br.com.mdautoeletrica.application.AtendimentoService;
+import br.com.mdautoeletrica.application.ConsultaOrdensServicoService;
 import br.com.mdautoeletrica.application.LlmClient;
 import br.com.mdautoeletrica.application.OrdemServicoRepository;
 import java.net.http.HttpClient;
@@ -43,12 +44,18 @@ public class AgentConfiguration {
     }
 
     @Bean
-    AtendimentoService atendimentoService(LlmClient llmClient, Clock clock) {
-        return new AtendimentoService(llmClient, clock);
+    AtendimentoService atendimentoService(LlmClient llmClient, AgendamentoService agendamentoService,
+                                          Clock clock) {
+        return new AtendimentoService(llmClient, agendamentoService, clock);
     }
 
     @Bean
     AgendamentoService agendamentoService(OrdemServicoRepository repositorio) {
         return new AgendamentoService(repositorio);
+    }
+
+    @Bean
+    ConsultaOrdensServicoService consultaOrdensServicoService(OrdemServicoRepository repositorio) {
+        return new ConsultaOrdensServicoService(repositorio);
     }
 }

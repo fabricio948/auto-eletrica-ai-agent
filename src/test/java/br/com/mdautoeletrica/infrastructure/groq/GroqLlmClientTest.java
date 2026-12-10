@@ -12,8 +12,10 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import br.com.mdautoeletrica.application.LlmClientException;
+import br.com.mdautoeletrica.application.MensagemLlm;
 import br.com.mdautoeletrica.infrastructure.config.GroqProperties;
 import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
@@ -51,30 +53,36 @@ class GroqLlmClientTest {
         GroqProperties properties = new GroqProperties(
                 "https://api.groq.com/openai/v1",
                 "chave-teste",
-                "llama-3.3-70b-versatile",
+                "openai/gpt-oss-120b",
                 0.2,
                 Duration.ofSeconds(5));
         cliente = new GroqLlmClient(builder.build(), properties);
     }
 
     @Test
-    void deveEnviarRequisicaoERetornarConteudoTextual() {
+    void deveEnviarHistoricoCompletoERetornarConteudoTextual() {
         server.expect(requestTo(URL_CHAT))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer chave-teste"))
                 .andExpect(content().json("""
                         {
-                          "model": "llama-3.3-70b-versatile",
+                          "model": "openai/gpt-oss-120b",
                           "messages": [
                             { "role": "system", "content": "seja breve" },
-                            { "role": "user", "content": "Oi" }
+                            { "role": "user", "content": "Oi" },
+                            { "role": "assistant", "content": "Olá!" },
+                            { "role": "user", "content": "E o horário?" }
                           ],
                           "temperature": 0.2
                         }
                         """))
                 .andRespond(withSuccess(RESPOSTA_OK, MediaType.APPLICATION_JSON));
 
-        String resposta = cliente.gerarResposta("seja breve", "Oi");
+        String resposta = cliente.gerarResposta(List.of(
+                MensagemLlm.sistema("seja breve"),
+                MensagemLlm.usuario("Oi"),
+                MensagemLlm.assistente("Olá!"),
+                MensagemLlm.usuario("E o horário?")));
 
         assertEquals("Olá, tudo bem?", resposta);
         server.verify();
@@ -88,7 +96,7 @@ class GroqLlmClientTest {
                         .body("{\"error\":{\"message\":\"Invalid API Key\"}}"));
 
         LlmClientException excecao = assertThrows(LlmClientException.class,
-                () -> cliente.gerarResposta("prompt", "Oi"));
+                () -> cliente.gerarResposta(List.of(MensagemLlm.usuario("Oi"))));
 
         assertTrue(excecao.getMessage().contains("401"));
         assertTrue(excecao.getMessage().contains("Invalid API Key"));
@@ -101,7 +109,8 @@ class GroqLlmClientTest {
         server.expect(requestTo(URL_CHAT))
                 .andRespond(withSuccess("{\"choices\":[]}", MediaType.APPLICATION_JSON));
 
-        assertThrows(LlmClientException.class, () -> cliente.gerarResposta("prompt", "Oi"));
+        assertThrows(LlmClientException.class,
+                () -> cliente.gerarResposta(List.of(MensagemLlm.usuario("Oi"))));
         server.verify();
     }
 
@@ -112,7 +121,8 @@ class GroqLlmClientTest {
                         {"choices":[{"message":{"role":"assistant","content":"   "}}]}
                         """, MediaType.APPLICATION_JSON));
 
-        assertThrows(LlmClientException.class, () -> cliente.gerarResposta("prompt", "Oi"));
+        assertThrows(LlmClientException.class,
+                () -> cliente.gerarResposta(List.of(MensagemLlm.usuario("Oi"))));
         server.verify();
     }
 
@@ -121,13 +131,14 @@ class GroqLlmClientTest {
         server.expect(requestTo(URL_CHAT))
                 .andRespond(withSuccess("", MediaType.APPLICATION_JSON));
 
-        assertThrows(LlmClientException.class, () -> cliente.gerarResposta("prompt", "Oi"));
+        assertThrows(LlmClientException.class,
+                () -> cliente.gerarResposta(List.of(MensagemLlm.usuario("Oi"))));
         server.verify();
     }
 
     @Test
-    void deveRecusarArgumentosNulos() {
-        assertThrows(NullPointerException.class, () -> cliente.gerarResposta(null, "Oi"));
-        assertThrows(NullPointerException.class, () -> cliente.gerarResposta("prompt", null));
+    void deveRecusarListaNulaOuVazia() {
+        assertThrows(NullPointerException.class, () -> cliente.gerarResposta(null));
+        assertThrows(IllegalArgumentException.class, () -> cliente.gerarResposta(List.of()));
     }
 }

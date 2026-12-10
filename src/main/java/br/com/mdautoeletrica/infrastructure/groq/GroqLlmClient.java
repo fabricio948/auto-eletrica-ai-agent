@@ -2,6 +2,8 @@ package br.com.mdautoeletrica.infrastructure.groq;
 
 import br.com.mdautoeletrica.application.LlmClient;
 import br.com.mdautoeletrica.application.LlmClientException;
+import br.com.mdautoeletrica.application.MensagemLlm;
+import br.com.mdautoeletrica.application.PapelMensagem;
 import br.com.mdautoeletrica.infrastructure.config.GroqProperties;
 import java.util.List;
 import java.util.Objects;
@@ -14,6 +16,7 @@ import org.springframework.web.client.RestClientResponseException;
 /**
  * Adaptador da porta {@link LlmClient} para a API de chat da Groq,
  * compatível com o formato OpenAI ({@code POST /chat/completions}).
+ * O histórico completo (system prompt + conversa) é enviado na requisição.
  */
 @Component
 public class GroqLlmClient implements LlmClient {
@@ -29,15 +32,15 @@ public class GroqLlmClient implements LlmClient {
     }
 
     @Override
-    public String gerarResposta(String promptSistema, String mensagemUsuario) {
-        Objects.requireNonNull(promptSistema, "promptSistema não pode ser nulo");
-        Objects.requireNonNull(mensagemUsuario, "mensagemUsuario não pode ser nulo");
+    public String gerarResposta(List<MensagemLlm> mensagens) {
+        Objects.requireNonNull(mensagens, "mensagens não podem ser nulas");
+        if (mensagens.isEmpty()) {
+            throw new IllegalArgumentException("mensagens não podem ser vazias");
+        }
 
         GroqRequest requisicao = new GroqRequest(
                 properties.model(),
-                List.of(
-                        new Mensagem("system", promptSistema),
-                        new Mensagem("user", mensagemUsuario)),
+                mensagens.stream().map(GroqLlmClient::paraMensagemApi).toList(),
                 properties.temperature());
 
         try {
@@ -56,6 +59,18 @@ public class GroqLlmClient implements LlmClient {
         }
     }
 
+    private static MensagemApi paraMensagemApi(MensagemLlm mensagem) {
+        return new MensagemApi(role(mensagem.papel()), mensagem.conteudo());
+    }
+
+    private static String role(PapelMensagem papel) {
+        return switch (papel) {
+            case SISTEMA -> "system";
+            case USUARIO -> "user";
+            case ASSISTENTE -> "assistant";
+        };
+    }
+
     private static String detalhe(RestClientResponseException e) {
         String corpo = e.getResponseBodyAsString();
         if (corpo == null || corpo.isBlank()) {
@@ -69,22 +84,22 @@ public class GroqLlmClient implements LlmClient {
         if (resposta == null || resposta.choices() == null || resposta.choices().isEmpty()) {
             throw new LlmClientException("A Groq retornou uma resposta vazia");
         }
-        Mensagem mensagem = resposta.choices().getFirst().message();
+        MensagemApi mensagem = resposta.choices().getFirst().message();
         if (mensagem == null || mensagem.content() == null || mensagem.content().isBlank()) {
             throw new LlmClientException("A Groq retornou uma resposta sem conteúdo textual");
         }
         return mensagem.content().trim();
     }
 
-    private record GroqRequest(String model, List<Mensagem> messages, Double temperature) {
+    private record GroqRequest(String model, List<MensagemApi> messages, Double temperature) {
     }
 
-    private record Mensagem(String role, String content) {
+    private record MensagemApi(String role, String content) {
     }
 
     private record GroqResponse(List<Escolha> choices) {
     }
 
-    private record Escolha(Mensagem message) {
+    private record Escolha(MensagemApi message) {
     }
 }
