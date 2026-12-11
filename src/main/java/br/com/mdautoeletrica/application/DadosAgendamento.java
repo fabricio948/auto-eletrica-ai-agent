@@ -31,6 +31,19 @@ public record DadosAgendamento(
         boolean acrescimoParafusoSuporte,
         EnderecoAtendimento enderecoAtendimento) {
 
+    /**
+     * Retorna uma cópia com o telefone substituído. Usado para aproveitar o
+     * número recebido no WhatsApp no cadastro/identificação do cliente.
+     */
+    public DadosAgendamento comTelefone(String telefone) {
+        if (telefone == null || telefone.isBlank()) {
+            return this;
+        }
+        return new DadosAgendamento(clienteNome, telefone.strip(), clienteEmail, veiculo,
+                descricaoServico, tipoServico, formaPagamento, valorPix, valorCartao,
+                agendadoPara, acrescimoParafusoSuporte, enderecoAtendimento);
+    }
+
     /** Mantém compatibilidade para agendamentos sem endereço (oficina). */
     public DadosAgendamento(String clienteNome, String clienteTelefone, String clienteEmail,
                             String veiculo, String descricaoServico, TipoServico tipoServico,

@@ -12,7 +12,7 @@ import java.util.Objects;
 
 /**
  * Base de conhecimento fake em memória para testes das camadas
- * {@code application} e {@code cli}. A busca é uma correspondência simples por
+ * {@code application} e {@code web}. A busca é uma correspondência simples por
  * termo (sem ranking), suficiente para verificar a integração com o RAG.
  */
 public final class BaseConhecimentoRepositoryFake implements BaseConhecimentoRepository {

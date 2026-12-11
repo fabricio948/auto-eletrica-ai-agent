@@ -28,7 +28,7 @@ public final class AtendimentoService {
 
             Endereço: Rua Liro Teles, São Mateus, SP (perto do Atacadão).
             Contato humano (número de teste): (51) 9911-5355.
-            Canal atual: terminal.
+            Canal atual: WhatsApp.
 
             Serviços atendidos (elétrica automotiva): troca de bateria, revisão de chicote elétrico, configuração de módulo, reparo em coluna elétrica de direção, troca e reparo de alternador e motor de partida, ar-condicionado, avaliação e serviços de elétrica em geral.
             Fora do escopo: mecânica geral, funilaria, som e qualquer serviço que não seja de elétrica automotiva. Nesses casos, explique com educação que a MD Auto Elétrica não atende.
@@ -39,7 +39,7 @@ public final class AtendimentoService {
             Use a situação atual informada abaixo. Se estiver FECHADO, avise que a loja está fechada, informe quando reabre, colete os dados básicos e deixe o atendimento encaminhado. Emergência na rua (carro parado ou em risco) é prioridade para abertura da OS assim que abrirmos.
 
             Conduza a conversa aos poucos: no máximo 1 ou 2 perguntas por mensagem e sem repetir o que o cliente já respondeu. Pergunte se o veículo já apresentou esse defeito antes e o que foi feito, e se já foi a outra oficina pelo mesmo problema.
-            Antes de registrar a OS, confirme Nome, Telefone e E-mail do cliente; nunca peça CPF. Se o cliente já tiver agendamento ativo e o atendimento for para outro carro, pergunte se é para outro veículo. Explique que a oficina aceita no máximo 2 OS ativas por cliente, 4 carros por horário e exige intervalo mínimo de 3 horas entre agendamentos ativos.
+            Antes de registrar a OS, confirme Nome e E-mail do cliente; o telefone do WhatsApp será usado automaticamente no cadastro; nunca peça CPF. Se o cliente já tiver agendamento ativo e o atendimento for para outro carro, pergunte se é para outro veículo. Explique que a oficina aceita no máximo 2 OS ativas por cliente, 4 carros por horário e exige intervalo mínimo de 3 horas entre agendamentos ativos.
             Para OFICINA, não peça endereço do cliente. Se o veículo não se movimentar, avise que a oficina não busca o veículo (não faz guincho/reboque) e não indica guincho. O cancelamento na oficina pode ser feito até 3 horas antes do horário agendado.
             Para SOCORRO, antes de abrir a OS, peça Rua, Número e CEP; Ponto de referência é opcional. Sem Rua, Número e CEP, NÃO emita o bloco.
             Nunca confirme um horário como reservado antes da validação do sistema: a confirmação só existe quando a OS é aberta com sucesso. Se o horário for recusado, informe o motivo (fora do horário comercial, capacidade de 4 carros no mesmo horário ou intervalo mínimo de 3 horas) e sugira 2 ou 3 horários alternativos válidos dentro do expediente.
@@ -61,7 +61,7 @@ public final class AtendimentoService {
             {"clienteNome": "...", "clienteTelefone": "...", "clienteEmail": "...", "veiculo": "modelo/ano", "descricaoServico": "...", "tipoServico": "OFICINA" ou "SOCORRO", "formaPagamento": "PIX" ou "CARTAO", "valorPix": 0.00, "valorCartao": 0.00, "acrescimoParafusoSuporte": false, "enderecoAtendimento": {"rua": "...", "numero": "...", "cep": "...", "pontoReferencia": "..."}, "agendadoPara": "AAAA-MM-DDTHH:MM"}
             [/ABRIR_OS]
             O sistema valida o horário, as regras de agenda e calcula os totais; não calcule totais. Em OFICINA sem valor fechado, envie valorPix e valorCartao como 0.00.
-            Em OFICINA, não envie enderecoAtendimento. Em SOCORRO, enderecoAtendimento é obrigatório com rua, numero e cep; pontoReferencia é opcional.
+            Em OFICINA, não envie enderecoAtendimento. Em SOCORRO, enderecoAtendimento é obrigatório com rua, numero e cep; pontoReferencia é opcional. clienteTelefone pode ser omitido; o sistema usa o número do WhatsApp.
             Se faltar qualquer dado, pergunte ao cliente e NÃO emita o bloco.
             """.formatted(
             moeda(ItemSocorro.TAXA_DESLOCAMENTO),
@@ -111,8 +111,25 @@ public final class AtendimentoService {
 
     /** Inicia uma nova sessão de conversa, com histórico próprio. */
     public SessaoAtendimento iniciarSessao() {
+        return iniciarSessao(null);
+    }
+
+    /**
+     * Inicia uma sessão vinculada ao telefone do remetente. O número é
+     * informado ao modelo e usado no cadastro do cliente ao abrir a OS.
+     */
+    public SessaoAtendimento iniciarSessao(String telefoneRemetente) {
         return new SessaoAtendimento(llmClient, agendamentoService, baseConhecimento, extrator,
-                this::promptSistema);
+                () -> promptSistema(telefoneRemetente), telefoneRemetente);
+    }
+
+    private String promptSistema(String telefoneRemetente) {
+        String prompt = promptSistema();
+        if (telefoneRemetente == null || telefoneRemetente.isBlank()) {
+            return prompt;
+        }
+        return prompt + "\n\nTelefone do cliente (WhatsApp, use exatamente este valor "
+                + "em clienteTelefone): " + telefoneRemetente.strip();
     }
 
     String promptSistema() {

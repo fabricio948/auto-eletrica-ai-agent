@@ -1,6 +1,6 @@
 # MD Auto Elétrica AI Agent
 
-Assistente virtual de atendimento da **MD Auto Elétrica**, oficina de elétrica automotiva, construído em **Java 25 + Spring Boot**. O agente conversa com o cliente no terminal, aplica regras de negócio determinísticas, consulta uma base de conhecimento com **RAG (SQLite FTS5)**, registra **Ordens de Serviço** em SQLite e envia a confirmação da OS por e-mail quando o envio está configurado.
+Assistente virtual de atendimento da **MD Auto Elétrica**, oficina de elétrica automotiva, construído em **Java 25 + Spring Boot**. O agente conversa com o cliente pelo **WhatsApp Cloud API**, aplica regras de negócio determinísticas, consulta uma base de conhecimento com **RAG (SQLite FTS5)**, registra **Ordens de Serviço** em SQLite e envia a confirmação da OS por e-mail quando o envio está configurado.
 
 ---
 
@@ -14,6 +14,7 @@ O projeto combina um LLM para a conversa natural com regras determinísticas par
 - **Protocolo determinístico de abertura de OS**: o LLM emite um bloco `[ABRIR_OS]` com JSON e o sistema valida e persiste os dados.
 - **Persistência local** de Ordens de Serviço e da base de conhecimento em SQLite.
 - **Confirmação por e-mail** da OS via SMTP (`JavaMailSender`), opcional e configurável; falhas de envio nunca desfazem a OS.
+- **API HTTP** com o webhook do WhatsApp (`/api/webhooks/whatsapp`), sessões isoladas por número, idempotência por `messageId` e respostas de erro em JSON.
 
 ---
 
@@ -22,12 +23,13 @@ O projeto combina um LLM para a conversa natural com regras determinísticas par
 | Tecnologia | Uso |
 |---|---|
 | **Java 25** | Linguagem e runtime (`record`, `enum`, `switch` expressions, text blocks) |
-| **Spring Boot 3.5** | Inicialização, DI, `CommandLineRunner`, `JdbcClient`, configuração |
+| **Spring Boot 3.5** | Inicialização, DI, Spring Web (MVC), `JdbcClient`, configuração |
 | **Maven** | Build e execução de testes |
 | **Groq + `RestClient`** | Geração de respostas pelo LLM (`/chat/completions`) |
+| **WhatsApp Cloud API + `RestClient`** | Recebimento do webhook e envio de mensagens de texto |
 | **SQLite + FTS5** | Persistência de OS e base de conhecimento com full-text search |
 | **Spring Mail (SMTP)** | Envio opcional do e-mail de confirmação da OS |
-| **JUnit 5 + Mockito** | Testes unitários e de integração |
+| **JUnit 5 + Mockito + MockMvc** | Testes unitários, de integração e dos endpoints HTTP |
 | **Docker / Dev Containers** | Ambiente de desenvolvimento reproduzível |
 
 ---
@@ -35,34 +37,38 @@ O projeto combina um LLM para a conversa natural com regras determinísticas par
 ## Arquitetura
 
 ```text
-cli  ->  application  ->  domain  <-  infrastructure
+web  ->  application  ->  domain  <-  infrastructure
 ```
 
 | Camada | Responsabilidade | Principais tipos |
 |---|---|---|
-| **`cli`** | Entrada e saída no terminal | `ChatCliRunner` (`CommandLineRunner`) |
-| **`application`** | Casos de uso e portas (interfaces) | `AtendimentoService`, `SessaoAtendimento`, `AgendamentoService`, `ConsultaOrdensServicoService`, `ConsultaBaseConhecimentoService`, `LlmClient`, `OrdemServicoRepository`, `BaseConhecimentoRepository`, `EnviadorEmailOs`, `ExtratorIntencaoAberturaOs` |
+| **`web`** | Endpoints HTTP e padronização de erros | `WhatsappWebhookController`, `WhatsappWebhookParser`, `ApiExceptionHandler`, `ErroResposta` |
+| **`application`** | Casos de uso e portas (interfaces) | `AtendimentoService`, `SessaoAtendimento`, `GerenciadorSessoesAtendimento`, `ProcessadorMensagemWhatsapp`, `EventoMensagemWhatsapp`, `AgendamentoService`, `ConsultaOrdensServicoService`, `ConsultaBaseConhecimentoService`, `LlmClient`, `EnviadorMensagemWhatsapp`, `OrdemServicoRepository`, `BaseConhecimentoRepository`, `EnviadorEmailOs`, `ExtratorIntencaoAberturaOs` |
 | **`domain`** | Regras puras de negócio, sem Spring/JDBC | `HorarioComercial`, `RegrasAgendamento`, `DisponibilidadeAgenda`, `Cliente`, `Orcamento`, `OrdemServico`, `TipoServico`, `FormaPagamento`, `StatusOrdemServico`, `DocumentoConhecimento` |
-| **`infrastructure`** | Adaptadores técnicos | `GroqLlmClient`, `GroqProperties`, `EnviadorEmailOsSmtp`, `EmailOsProperties`, `AgentConfiguration`, `SqliteOrdemServicoRepository`, `SqliteBaseConhecimentoRepository`, `BaseConhecimentoSeeder` |
+| **`infrastructure`** | Adaptadores técnicos | `GroqLlmClient`, `GroqProperties`, `WhatsappCloudApiClient`, `WhatsappProperties`, `EnviadorEmailOsSmtp`, `EmailOsProperties`, `AgentConfiguration`, `SqliteOrdemServicoRepository`, `SqliteBaseConhecimentoRepository`, `BaseConhecimentoSeeder` |
 
 O domínio não conhece framework nem banco. A camada `application` depende apenas de `domain` e de suas próprias portas. A `infrastructure` implementa essas portas e é ligada ao Spring pela configuração.
 
 ### Fluxo do atendimento
 
-1. O CLI lê a mensagem do cliente.
-2. A sessão recupera da base de conhecimento os trechos mais relevantes para a mensagem.
+1. O webhook do WhatsApp recebe a mensagem de texto; eventos que não são texto, mensagens do próprio número comercial (loop) e reenvios com o mesmo `messageId` são ignorados.
+2. O `GerenciadorSessoesAtendimento` recupera (ou cria) a sessão isolada pelo número do remetente e a sessão busca na base de conhecimento os trechos mais relevantes para a mensagem.
 3. O prompt de sistema (v2) é montado com data/hora atuais, situação da loja e contexto RAG.
 4. O LLM gera a resposta.
 5. Se houver bloco `[ABRIR_OS]`, o `ExtratorIntencaoAberturaOs` faz o parsing determinístico.
 6. O domínio valida o horário comercial, consulta a disponibilidade da agenda (capacidade de 4 carros por horário e intervalo mínimo de 3 horas), exige endereço completo no socorro (rua, número e CEP), o tipo de serviço e as taxas; o sistema calcula os totais. Horário indisponível ou endereço ausente no socorro impede a persistência.
 7. A Ordem de Serviço é persistida no SQLite.
 8. Se o envio de e-mail estiver configurado, o `EnviadorEmailOs` dispara a confirmação ao cliente; falha ou ausência de configuração apenas é registrada, sem desfazer a OS.
+9. A resposta é enviada de volta pelo `EnviadorMensagemWhatsapp` (adaptador `WhatsappCloudApiClient`).
 
 ---
 
 ## Funcionalidades implementadas
 
-- **Chat interativo no terminal** via `CommandLineRunner`, com histórico de conversa por sessão.
+- **Atendimento pelo WhatsApp Cloud API**: webhook `GET` (validação do token) e `POST` (mensagens de texto), com sessão isolada por número de telefone e histórico próprio. O telefone do remetente é usado automaticamente no cadastro do cliente.
+- **Idempotência e filtros do webhook**: mensagens que não são texto, eventos enviados pelo próprio número comercial (loop) e reenvios com o mesmo `messageId` são ignorados, sempre respondendo `200 OK`. JSON malformado retorna `400 Bad Request` em JSON.
+- **Padronização de erros HTTP**: todas as respostas de erro da API usam `application/json`.
+- **Envio de mensagens via `RestClient`** (`WhatsappCloudApiClient`), com suporte a redirecionamento para um número de teste (`WHATSAPP_TEST_REFERENCE_PHONE`).
 - **Prompt de atendimento v2**: identidade de assistente virtual, privacidade (nunca pedir senha, cartão, CPF ou dados sensíveis), endereço, contato humano, escopo de serviços, condução gradual e encaminhamento para humano com resumo estruturado. O prompt também recebe a lista dos próximos dias úteis (dia da semana + data), evitando que o modelo calcule datas erradas.
 - **Horário comercial determinístico**: segunda a sexta, `08:00–12:00` e `13:30–18:00`; fechado no almoço (`12:00–13:30`), após `18:00`, sábados e domingos. Quando fechado, o prompt informa quando a loja reabre.
 - **Orçamento com `BigDecimal`**: valores Pix e Cartão, taxa de deslocamento/socorro de **R$ 50,00** apenas em atendimentos do tipo `SOCORRO`.
@@ -70,13 +76,12 @@ O domínio não conhece framework nem banco. A camada `application` depende apen
 - **Valores de referência no socorro (rua)**: bateria nova R$ 500,00, motor de partida novo R$ 1.200,00, alternador novo R$ 1.000,00 e correias novas R$ 110,00, sempre acrescidos da taxa de deslocamento de R$ 50,00; troca de parafuso ou suporte soma R$ 120,00. São referências sujeitas à confirmação conforme veículo/peça.
 - **Abertura de Ordem de Serviço** com validação determinística de horário e persistência em SQLite (`OS-0001`, `OS-0002`, ...).
 - **Verificação de agenda antes de confirmar o horário**: consulta as OS ativas e só persiste o agendamento dentro do expediente, com no máximo **4 carros por horário** e **intervalo mínimo de 3 horas** entre agendamentos ativos. A verificação retorna um resultado explícito (disponível ou motivo) e a recusa impede a criação da OS; nesse caso, a confirmação gerada pelo modelo é descartada e o cliente recebe o motivo real com pedido de novo horário.
-- **Endereço no socorro**: em `SOCORRO`, a OS exige **Rua, Número e CEP** (Ponto de referência é opcional) e o endereço aparece no e-mail de confirmação e no `/os`. Em `OFICINA`, o endereço não é pedido; a oficina não busca o veículo (não faz guincho/reboque) e não indica guincho.
+- **Endereço no socorro**: em `SOCORRO`, a OS exige **Rua, Número e CEP** (Ponto de referência é opcional) e o endereço aparece no e-mail de confirmação. Em `OFICINA`, o endereço não é pedido; a oficina não busca o veículo (não faz guincho/reboque) e não indica guincho.
 - **Peças e cancelamento**: na rua trabalhamos apenas com peça nova; peça usada ou reparo tem valor de referência da metade do novo e depende de disponibilidade/avaliação na oficina. Troca de parafuso ou periférico é avaliada e cobrada pelo profissional no local. Cancelamento na `OFICINA` até 3 horas antes; no `SOCORRO`, prazo de chegada de até 1h30 e cancelamento até 30 minutos antes do prazo final (após esse limite, taxa de deslocamento de R$ 50,00).
 - **Confirmação da OS por e-mail** (SMTP) com dados do cliente, veículo, agendamento, endereço de socorro e resumo financeiro condicional. O e-mail mostra apenas a forma de pagamento escolhida e, sem valor fechado, exibe “a definir após avaliação na oficina” em vez de `R$ 0,00`, além dos avisos de peças e cancelamento. O envio é opcional (`EMAIL_OS_HABILITADO`) e nunca impede a abertura da OS: falhas ou configuração incompleta são registradas em log e a OS permanece criada.
 - **Base de conhecimento RAG** em SQLite FTS5, com ranking BM25, sanitização da consulta e seed idempotente de 7 documentos (bateria, alternador, motor de partida, chicote/fusíveis, socorro, pagamento e horários).
-- **Comando de diagnóstico `/rag`** para inspecionar no terminal o que a recuperação retorna.
 - **Segurança e tom**: orientação para casos de cheiro de queimado/fumaça/faíscas, respostas curtas, limite de piadas e proibição de piadas em emergência/reclamação.
-- **Tratamento de falha do LLM** sem encerrar o chat.
+- **Tratamento de falha do LLM**: o cliente recebe uma mensagem amigável para tentar novamente e o webhook não falha; falhas de envio também são apenas registradas em log.
 
 ---
 
@@ -127,8 +132,16 @@ cp .env.example .env
 | `EMAIL_OS_USUARIO` | Não | Usuário de autenticação SMTP (opcional em relays sem auth) |
 | `EMAIL_OS_SENHA` | Não | Senha de autenticação SMTP |
 | `EMAIL_OS_STARTTLS` | Não | Habilita STARTTLS (padrão: `true`) |
+| `WHATSAPP_ENABLED` | Não | Liga/desliga o envio de mensagens (padrão: `false`) |
+| `WHATSAPP_VERIFY_TOKEN` | Sim** | Token comparado no `GET` de verificação do webhook |
+| `WHATSAPP_ACCESS_TOKEN` | Não* | Token de acesso da API da Meta |
+| `WHATSAPP_PHONE_NUMBER_ID` | Não* | Identificador do número comercial na API |
+| `WHATSAPP_API_URL` | Não | URL base da API (padrão: `https://graph.facebook.com/v21.0`) |
+| `WHATSAPP_TEST_REFERENCE_PHONE` | Não | Quando preenchido, redireciona todos os envios para este número (teste) |
 
-\* Obrigatórias apenas quando `EMAIL_OS_HABILITADO=true`; sem elas o envio é tratado como desabilitado.
+\* Obrigatórias apenas quando `WHATSAPP_ENABLED=true`; sem elas o envio é tratado como desabilitado (o webhook continua recebendo).
+
+\*\* Obrigatória para validar o `GET` do webhook; sem ela qualquer verificação retorna `403`.
 
 O arquivo `.env` **nunca deve ser versionado** — use o `.env.example` como referência.
 
@@ -154,15 +167,40 @@ docker run -d --name mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit
 
 Configure `EMAIL_OS_HOST=localhost`, `EMAIL_OS_PORTA=1025`, `EMAIL_OS_STARTTLS=false`, usuário/senha vazios e um remetente qualquer; as mensagens aparecem em `http://localhost:8025`.
 
+### Integração com WhatsApp (Cloud API)
+
+A aplicação sobe como API HTTP em `SERVER_PORT` (padrão `8080`) e expõe o webhook em `/api/webhooks/whatsapp`.
+
+| Método | Comportamento |
+|---|---|
+| `GET` | Valida `hub.mode=subscribe` e `hub.verify_token`; devolve o `hub.challenge` com `200 OK`, ou `403 Forbidden` em JSON quando o token é inválido |
+| `POST` | Processa mensagens de texto, ignora eventos não-texto, loop do próprio número comercial e reenvios com o mesmo `messageId`, respondendo `200 OK`; JSON inválido retorna `400 Bad Request` em JSON |
+
+Exemplos locais:
+
+```bash
+# Verificação do webhook (use o mesmo valor de WHATSAPP_VERIFY_TOKEN)
+curl "http://localhost:8080/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=SEU_TOKEN&hub.challenge=12345"
+
+# Simulação de uma mensagem recebida
+curl -X POST http://localhost:8080/api/webhooks/whatsapp \
+  -H "Content-Type: application/json" \
+  -d '{"entry":[{"changes":[{"value":{"metadata":{"display_phone_number":"5551988887777"},"messages":[{"from":"5551999990000","id":"wamid.1","type":"text","text":{"body":"Oi"}}]}}]}]}'
+```
+
+> Para testar sem enviar mensagens reais, preencha `WHATSAPP_TEST_REFERENCE_PHONE`: todos os envios são redirecionados para esse número.
+
+No painel da Meta, cadastre a URL pública do webhook (`https://seu-dominio/api/webhooks/whatsapp`) com o mesmo token definido em `WHATSAPP_VERIFY_TOKEN`, assinando o campo `messages`.
+
 ---
 
 ## Como testar e executar
 
 ```bash
-# Testes unitários e de integração
+# Testes unitários, de integração e MockMvc
 mvn test
 
-# Executar o agente (chat interativo no terminal)
+# Subir a API HTTP (SERVER_PORT, padrão 8080)
 mvn spring-boot:run
 ```
 
@@ -173,9 +211,9 @@ set -a; source .env; set +a
 mvn spring-boot:run
 ```
 
-### Reiniciar do zero (banco e chat)
+### Reiniciar do zero (banco e sessões)
 
-Pare a aplicação (`sair`, `Ctrl+C` ou `Ctrl+D`) e execute:
+Pare a aplicação (`Ctrl+C`) e execute:
 
 ```bash
 # Apaga o banco SQLite e os arquivos auxiliares do WAL
@@ -186,32 +224,7 @@ set -a; source .env; set +a
 mvn spring-boot:run
 ```
 
-O chat sempre começa vazio (o histórico fica apenas em memória). Apagar o banco também zera as OS e força o seed da base de conhecimento na próxima execução. Se você customizou `SQLITE_DB_PATH`, use o caminho correspondente no `rm`.
-
-### Comandos do CLI
-
-| Comando | Ação |
-|---|---|
-| `/os` | Lista as Ordens de Serviço registradas (com endereço nos atendimentos de socorro) |
-| `/rag <termo>` | Mostra os documentos recuperados da base de conhecimento para o termo |
-| `sair` / `exit` | Encerra o atendimento |
-| `Ctrl+D` | Encerra ao final da entrada padrão |
-
-Exemplo:
-
-```text
-=== MD Auto Elétrica — Assistente Virtual ===
-Você: /rag bateria
-Documentos recuperados para "bateria":
-  #1 [Serviços] Bateria: teste, carga e troca
-    Testamos e trocamos baterias de carros e utilitários...
-
-Você: /os
-Nenhuma ordem de serviço registrada.
-
-Você: sair
-Atendimento encerrado. Até logo!
-```
+Os históricos de conversa ficam em memória por número de telefone e são zerados ao reiniciar a aplicação. Apagar o banco também zera as OS e força o seed da base de conhecimento na próxima execução. Se você customizou `SQLITE_DB_PATH`, use o caminho correspondente no `rm`.
 
 ---
 
@@ -230,14 +243,15 @@ O `BaseConhecimentoSeeder` popula os documentos iniciais apenas quando a base es
 
 ```text
 src/main/java/br/com/mdautoeletrica/
-├── cli/                 # ChatCliRunner e comandos do terminal
-├── application/         # Casos de uso e portas
+├── web/                 # Webhook do WhatsApp, parser do payload e erros HTTP em JSON
+├── application/         # Casos de uso, sessões por telefone e portas
 ├── domain/              # Regras de negócio puras
-└── infrastructure/      # Groq, e-mail SMTP, SQLite, FTS5, seed e configuração Spring
+└── infrastructure/      # Groq, WhatsApp Cloud API, e-mail SMTP, SQLite e configuração Spring
     ├── config/
     ├── email/
     ├── groq/
-    └── sqlite/
+    ├── sqlite/
+    └── whatsapp/
 ```
 
 ---
@@ -246,14 +260,16 @@ src/main/java/br/com/mdautoeletrica/
 
 ### Concluído
 
-- [x] Chat interativo no terminal com Groq (`RestClient`).
+- [x] Conversa com o cliente via Groq (`RestClient`).
 - [x] Regras determinísticas de horário comercial, orçamento e taxa de socorro.
 - [x] Protocolo de abertura de OS com validação e persistência em SQLite.
 - [x] Base de conhecimento RAG com SQLite FTS5 e seed idempotente.
 - [x] Prompt de atendimento v2 e regras de parcelamento no cartão.
 - [x] Envio de e-mail de confirmação da OS via SMTP (`EnviadorEmailOs`), opcional e resiliente a falhas.
 - [x] Verificação de agenda antes de confirmar o horário de um agendamento (horário comercial, capacidade de 4 carros e intervalo mínimo de 3 horas).
+- [x] API HTTP com webhook do WhatsApp Cloud API, sessões por número, idempotência e envio de respostas via `RestClient`.
 
 ### Próximas etapas
 
-- [ ] **Integração com WhatsApp**, reutilizando os mesmos casos de uso da camada `application`.
+- [ ] Persistir sessões e `messageId` processados para idempotência entre reinícios.
+- [ ] Assinatura `X-Hub-Signature-256` do webhook e observabilidade de produção.

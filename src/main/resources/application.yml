@@ -1,8 +1,6 @@
 spring:
   application:
     name: auto-eletrica-ai-agent
-  main:
-    web-application-type: none
   datasource:
     url: jdbc:sqlite:${SQLITE_DB_PATH:./data/md_auto_eletrica.db}
     driver-class-name: org.sqlite.JDBC
@@ -28,3 +26,11 @@ email:
     usuario: ${EMAIL_OS_USUARIO:}
     senha: ${EMAIL_OS_SENHA:}
     starttls: ${EMAIL_OS_STARTTLS:true}
+
+whatsapp:
+  habilitado: ${WHATSAPP_ENABLED:false}
+  verify-token: ${WHATSAPP_VERIFY_TOKEN:}
+  access-token: ${WHATSAPP_ACCESS_TOKEN:}
+  phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+  api-url: ${WHATSAPP_API_URL:https://graph.facebook.com/v21.0}
+  test-reference-phone: ${WHATSAPP_TEST_REFERENCE_PHONE:}

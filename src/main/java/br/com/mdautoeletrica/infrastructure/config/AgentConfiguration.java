@@ -7,8 +7,11 @@ import br.com.mdautoeletrica.application.ClienteRepository;
 import br.com.mdautoeletrica.application.ConsultaBaseConhecimentoService;
 import br.com.mdautoeletrica.application.ConsultaOrdensServicoService;
 import br.com.mdautoeletrica.application.EnviadorEmailOs;
+import br.com.mdautoeletrica.application.EnviadorMensagemWhatsapp;
+import br.com.mdautoeletrica.application.GerenciadorSessoesAtendimento;
 import br.com.mdautoeletrica.application.LlmClient;
 import br.com.mdautoeletrica.application.OrdemServicoRepository;
+import br.com.mdautoeletrica.application.ProcessadorMensagemWhatsapp;
 import br.com.mdautoeletrica.infrastructure.email.EnviadorEmailOsSmtp;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
@@ -42,6 +45,13 @@ public class AgentConfiguration {
                 .baseUrl(properties.baseUrl())
                 .requestFactory(requestFactory)
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                .build();
+    }
+
+    @Bean
+    RestClient whatsappRestClient(WhatsappProperties properties) {
+        return RestClient.builder()
+                .baseUrl(properties.apiUrl())
                 .build();
     }
 
@@ -90,5 +100,17 @@ public class AgentConfiguration {
     @Bean
     ConsultaOrdensServicoService consultaOrdensServicoService(OrdemServicoRepository repositorio) {
         return new ConsultaOrdensServicoService(repositorio);
+    }
+
+    @Bean
+    GerenciadorSessoesAtendimento gerenciadorSessoesAtendimento(
+            AtendimentoService atendimentoService) {
+        return new GerenciadorSessoesAtendimento(atendimentoService);
+    }
+
+    @Bean
+    ProcessadorMensagemWhatsapp processadorMensagemWhatsapp(
+            GerenciadorSessoesAtendimento sessoes, EnviadorMensagemWhatsapp enviador) {
+        return new ProcessadorMensagemWhatsapp(sessoes, enviador);
     }
 }

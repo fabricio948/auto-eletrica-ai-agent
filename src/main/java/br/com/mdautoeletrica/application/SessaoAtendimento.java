@@ -32,11 +32,13 @@ public final class SessaoAtendimento {
     private final BaseConhecimentoRepository baseConhecimento;
     private final ExtratorIntencaoAberturaOs extrator;
     private final Supplier<String> promptSistema;
+    private final String telefoneRemetente;
     private final List<MensagemLlm> historico = new ArrayList<>();
 
     SessaoAtendimento(LlmClient llmClient, AgendamentoService agendamentoService,
                       BaseConhecimentoRepository baseConhecimento,
-                      ExtratorIntencaoAberturaOs extrator, Supplier<String> promptSistema) {
+                      ExtratorIntencaoAberturaOs extrator, Supplier<String> promptSistema,
+                      String telefoneRemetente) {
         this.llmClient = Objects.requireNonNull(llmClient, "llmClient não pode ser nulo");
         this.agendamentoService = Objects.requireNonNull(agendamentoService,
                 "agendamentoService não pode ser nulo");
@@ -44,6 +46,9 @@ public final class SessaoAtendimento {
                 "baseConhecimento não pode ser nula");
         this.extrator = Objects.requireNonNull(extrator, "extrator não pode ser nulo");
         this.promptSistema = Objects.requireNonNull(promptSistema, "promptSistema não pode ser nulo");
+        this.telefoneRemetente = telefoneRemetente == null || telefoneRemetente.isBlank()
+                ? null
+                : telefoneRemetente.strip();
     }
 
     /**
@@ -60,7 +65,7 @@ public final class SessaoAtendimento {
 
         Optional<DadosAgendamento> intencao;
         try {
-            intencao = extrator.extrair(respostaLlm);
+            intencao = extrator.extrair(respostaLlm, telefoneRemetente);
         } catch (IllegalArgumentException e) {
             return finalizar(mensagem,
                     juntar(textoVisivel, PREFIXO_FALHA_OS + e.getMessage()),
@@ -77,7 +82,8 @@ public final class SessaoAtendimento {
     private RespostaAtendimento abrirOrdemServico(String mensagem, String textoVisivel,
                                                   DadosAgendamento dados) {
         try {
-            OrdemServico ordemServico = agendamentoService.agendar(dados);
+            OrdemServico ordemServico = agendamentoService.agendar(
+                    dados.comTelefone(telefoneRemetente));
             return finalizar(mensagem, juntar(textoVisivel, confirmacao(ordemServico)),
                     Optional.of(ordemServico));
         } catch (IllegalArgumentException e) {

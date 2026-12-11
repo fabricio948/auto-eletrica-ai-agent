@@ -49,12 +49,20 @@ public final class ExtratorIntencaoAberturaOs {
      * @throws IllegalArgumentException quando o bloco existe mas está inválido
      */
     public Optional<DadosAgendamento> extrair(String respostaLlm) {
+        return extrair(respostaLlm, null);
+    }
+
+    /**
+     * Variante usada quando o canal já conhece o telefone do cliente (ex.:
+     * WhatsApp): preenche {@code clienteTelefone} quando o LLM o omite.
+     */
+    public Optional<DadosAgendamento> extrair(String respostaLlm, String telefonePadrao) {
         Objects.requireNonNull(respostaLlm, "respostaLlm não pode ser nula");
         Matcher matcher = BLOCO.matcher(respostaLlm);
         if (!matcher.find()) {
             return Optional.empty();
         }
-        return Optional.of(interpretar(matcher.group(1)));
+        return Optional.of(interpretar(matcher.group(1), telefonePadrao));
     }
 
     /** Remove o bloco de intenção do texto exibido ao cliente. */
@@ -63,7 +71,7 @@ public final class ExtratorIntencaoAberturaOs {
         return BLOCO.matcher(respostaLlm).replaceAll("").strip();
     }
 
-    private DadosAgendamento interpretar(String json) {
+    private DadosAgendamento interpretar(String json, String telefonePadrao) {
         try {
             JsonNode node = objectMapper.readTree(json);
             if (node == null || !node.isObject()) {
@@ -71,7 +79,7 @@ public final class ExtratorIntencaoAberturaOs {
             }
             return new DadosAgendamento(
                     textoObrigatorio(node, "clienteNome"),
-                    textoObrigatorio(node, "clienteTelefone"),
+                    telefoneOpcionalOuPadrao(node, "clienteTelefone", telefonePadrao),
                     textoObrigatorio(node, "clienteEmail"),
                     textoObrigatorio(node, "veiculo"),
                     textoObrigatorio(node, "descricaoServico"),
@@ -135,6 +143,18 @@ public final class ExtratorIntencaoAberturaOs {
                 textoObrigatorio(valor, "numero"),
                 textoObrigatorio(valor, "cep"),
                 textoOpcional(valor, "pontoReferencia"));
+    }
+
+    private static String telefoneOpcionalOuPadrao(JsonNode node, String campo,
+                                                    String telefonePadrao) {
+        JsonNode valor = node.get(campo);
+        if (valor != null && valor.isTextual() && !valor.asText().isBlank()) {
+            return valor.asText().strip();
+        }
+        if (telefonePadrao != null && !telefonePadrao.isBlank()) {
+            return telefonePadrao.strip();
+        }
+        throw new IllegalArgumentException("campo '" + campo + "' ausente ou vazio");
     }
 
     private static String textoOpcional(JsonNode node, String campo) {
