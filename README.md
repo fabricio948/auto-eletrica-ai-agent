@@ -223,11 +223,17 @@ No painel da Meta (**WhatsApp → Configuration → Webhook**):
 # Testes unitários, de integração e MockMvc
 mvn test
 
-# Subir a API HTTP (SERVER_PORT, padrão 8080)
-mvn spring-boot:run
+# Sobe a API HTTP carregando o .env automaticamente (recomendado)
+./run.sh
 ```
 
-Para carregar o `.env` no shell antes de rodar localmente:
+O `run.sh` carrega o `.env` no processo e executa `mvn spring-boot:run`. Argumentos extras são repassados ao Maven:
+
+```bash
+./run.sh -Dspring-boot.run.profiles=local
+```
+
+Sem o script:
 
 ```bash
 set -a; source .env; set +a
@@ -239,10 +245,17 @@ mvn spring-boot:run
 Pare a aplicação (`Ctrl+C`) e execute:
 
 ```bash
-# Apaga o banco SQLite e os arquivos auxiliares do WAL
-rm -f data/md_auto_eletrica.db data/md_auto_eletrica.db-shm data/md_auto_eletrica.db-wal
+# Remove o banco apontado por SQLITE_DB_PATH (e -shm/-wal/-journal)
+./reset-db.sh
 
-# Recarrega as variáveis e sobe a aplicação novamente
+# Sobe novamente; banco e seed da base de conhecimento são recriados
+./run.sh
+```
+
+O `reset-db.sh` aceita um caminho explícito (`./reset-db.sh /caminho/banco.db`) e se recusa a rodar com a aplicação ativa. Para remover manualmente, sem os scripts:
+
+```bash
+rm -f data/md_auto_eletrica.db data/md_auto_eletrica.db-shm data/md_auto_eletrica.db-wal
 set -a; source .env; set +a
 mvn spring-boot:run
 ```
