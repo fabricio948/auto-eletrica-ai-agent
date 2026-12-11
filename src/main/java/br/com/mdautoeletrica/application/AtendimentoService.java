@@ -3,8 +3,12 @@ package br.com.mdautoeletrica.application;
 import br.com.mdautoeletrica.domain.HorarioComercial;
 import br.com.mdautoeletrica.domain.Orcamento;
 import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -60,6 +64,12 @@ public final class AtendimentoService {
 
     private static final DateTimeFormatter FORMATO_REABERTURA =
             DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm");
+    private static final DateTimeFormatter FORMATO_DATA_DIA =
+            DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final int DIAS_UTEIS_NO_PROMPT = 10;
+    private static final String CABECALHO_DIAS_UTEIS = """
+            Próximos dias úteis para agendamento (use exclusivamente estas datas e não calcule o dia da semana por conta própria; se o cliente citar dia e data que não conferem, prevaleça esta lista e confirme a data com ele):
+            """;
 
     private final LlmClient llmClient;
     private final AgendamentoService agendamentoService;
@@ -110,9 +120,49 @@ public final class AtendimentoService {
         String confirmacaoEmail = agendamentoService.confirmacaoPorEmailHabilitada()
                 ? CONFIRMACAO_EMAIL_ATIVA
                 : CONFIRMACAO_EMAIL_INATIVA;
+        String diasUteis = CABECALHO_DIAS_UTEIS + proximosDiasUteis(agora);
         return PROMPT_BASE + "\n\n" + confirmacaoEmail
+                + "\n\n" + diasUteis
                 + "\n\nSituação atual: " + situacao
                 + " (America/Sao_Paulo). Data e hora atuais: "
-                + agora.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME) + " (America/Sao_Paulo).";
+                + agora.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                + " (" + nomeDiaSemana(agora.getDayOfWeek()) + ", America/Sao_Paulo).";
+    }
+
+    /**
+     * Lista os próximos dias úteis a partir da abertura atual (ou da próxima,
+     * quando a loja está fechada), com dia da semana e data em dois formatos.
+     * Evita que o LLM calcule datas/dias da semana por conta própria.
+     */
+    private static String proximosDiasUteis(LocalDateTime agora) {
+        LocalDate hoje = agora.toLocalDate();
+        LocalDate data = HorarioComercial.estaAberto(agora)
+                ? hoje
+                : HorarioComercial.proximaAbertura(agora)
+                        .map(reabertura -> reabertura.toLocalDate())
+                        .orElse(hoje);
+        List<String> dias = new ArrayList<>(DIAS_UTEIS_NO_PROMPT);
+        while (dias.size() < DIAS_UTEIS_NO_PROMPT) {
+            DayOfWeek diaSemana = data.getDayOfWeek();
+            if (diaSemana != DayOfWeek.SATURDAY && diaSemana != DayOfWeek.SUNDAY) {
+                String marcadorHoje = data.equals(hoje) ? " (hoje)" : "";
+                dias.add("- " + nomeDiaSemana(diaSemana) + ", "
+                        + data.format(FORMATO_DATA_DIA) + " (" + data + ")" + marcadorHoje);
+            }
+            data = data.plusDays(1);
+        }
+        return String.join("\n", dias);
+    }
+
+    private static String nomeDiaSemana(DayOfWeek dia) {
+        return switch (dia) {
+            case MONDAY -> "segunda-feira";
+            case TUESDAY -> "terça-feira";
+            case WEDNESDAY -> "quarta-feira";
+            case THURSDAY -> "quinta-feira";
+            case FRIDAY -> "sexta-feira";
+            case SATURDAY -> "sábado";
+            case SUNDAY -> "domingo";
+        };
     }
 }

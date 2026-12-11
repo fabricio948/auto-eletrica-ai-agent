@@ -123,6 +123,37 @@ class AtendimentoServiceTest {
     }
 
     @Test
+    void deveIncluirProximosDiasUteisSemFinsDeSemanaNoPrompt() {
+        AtendimentoService service = service(
+                new LlmClientFake("ok"), clockEm("2026-12-14T13:00:00Z"));
+
+        String prompt = service.promptSistema(LocalDateTime.of(2026, 12, 14, 10, 0));
+
+        assertAll(
+                () -> assertTrue(prompt.contains("Próximos dias úteis")),
+                () -> assertTrue(prompt.contains(
+                        "segunda-feira, 14/12/2026 (2026-12-14) (hoje)")),
+                () -> assertTrue(prompt.contains("terça-feira, 15/12/2026 (2026-12-15)")),
+                () -> assertTrue(prompt.contains("sexta-feira, 18/12/2026 (2026-12-18)")),
+                () -> assertTrue(prompt.contains("segunda-feira, 21/12/2026 (2026-12-21)")),
+                () -> assertFalse(prompt.contains("sábado, 19/12/2026")),
+                () -> assertFalse(prompt.contains("domingo, 20/12/2026")));
+    }
+
+    @Test
+    void deveComecarListaDeDiasUteisNaProximaAberturaQuandoFechado() {
+        AtendimentoService service = service(
+                new LlmClientFake("ok"), clockEm("2026-12-19T13:00:00Z"));
+
+        String prompt = service.promptSistema(LocalDateTime.of(2026, 12, 19, 10, 0));
+
+        assertAll(
+                () -> assertTrue(prompt.contains("segunda-feira, 21/12/2026 (2026-12-21)")),
+                () -> assertFalse(prompt.contains("sábado, 19/12/2026")),
+                () -> assertFalse(prompt.contains("domingo, 20/12/2026")));
+    }
+
+    @Test
     void deveInformarFechamentoNoAlmocoEProximaAberturaNoPrompt() {
         AtendimentoService service = service(
                 new LlmClientFake("ok"), clockEm("2026-12-14T13:00:00Z"));

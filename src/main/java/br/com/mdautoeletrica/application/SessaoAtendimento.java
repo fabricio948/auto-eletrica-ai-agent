@@ -21,6 +21,7 @@ import java.util.function.Supplier;
 public final class SessaoAtendimento {
 
     private static final String MENSAGEM_FALLBACK = "Desculpe, não consegui responder agora.";
+    private static final String PREFIXO_FALHA_OS = "Não foi possível abrir a OS: ";
     private static final int LIMITE_CONTEXTO_RAG = 4;
     private static final String CABECALHO_CONHECIMENTO = """
 
@@ -62,7 +63,7 @@ public final class SessaoAtendimento {
             intencao = extrator.extrair(respostaLlm);
         } catch (IllegalArgumentException e) {
             return finalizar(mensagem,
-                    juntar(textoVisivel, "Não foi possível abrir a OS: " + e.getMessage()),
+                    juntar(textoVisivel, PREFIXO_FALHA_OS + e.getMessage()),
                     Optional.empty());
         }
 
@@ -80,8 +81,11 @@ public final class SessaoAtendimento {
             return finalizar(mensagem, juntar(textoVisivel, confirmacao(ordemServico)),
                     Optional.of(ordemServico));
         } catch (IllegalArgumentException e) {
+            // A recusa do domínio invalida a confirmação gerada pelo LLM:
+            // responde de forma determinística com o motivo real.
             return finalizar(mensagem,
-                    juntar(textoVisivel, "Não foi possível abrir a OS: " + e.getMessage()),
+                    PREFIXO_FALHA_OS + e.getMessage()
+                            + " Me diga outro dia e horário que eu verifico a agenda.",
                     Optional.empty());
         }
     }

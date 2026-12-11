@@ -118,6 +118,27 @@ class SessaoAtendimentoTest {
     }
 
     @Test
+    void naoDeveExibirConfirmacaoDoLlmQuandoAgendamentoForRecusado() {
+        String resposta = """
+                Perfeito, seu agendamento ficou registrado para domingo às 15h.
+                [ABRIR_OS]
+                {"clienteNome":"Maria Silva","clienteTelefone":"11 99999-0000","clienteEmail":"maria@exemplo.com","veiculo":"Fiat Uno 2015","descricaoServico":"Troca de bateria","tipoServico":"OFICINA","formaPagamento":"PIX","valorPix":100.00,"valorCartao":110.00,"agendadoPara":"2026-12-13T15:00"}
+                [/ABRIR_OS]
+                """;
+        OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0301");
+        SessaoAtendimento sessao = sessao(new LlmClientFake(resposta), repositorio);
+
+        RespostaAtendimento resultado = sessao.enviar("Domingo às 15h");
+
+        assertTrue(resultado.ordemServico().isEmpty());
+        assertFalse(resultado.texto().contains("ficou registrado"));
+        assertTrue(resultado.texto().contains("Não foi possível abrir a OS"));
+        assertTrue(resultado.texto().contains("horário comercial"));
+        assertTrue(resultado.texto().contains("Me diga outro dia e horário"));
+        assertTrue(repositorio.vazio());
+    }
+
+    @Test
     void deveRecusarIntencaoMalFormadaSemPersistir() {
         String resposta = """
                 Vou registrar.
