@@ -49,6 +49,10 @@ public record OrdemServico(
             throw new IllegalArgumentException("taxa de socorro " + orcamento.taxaSocorro()
                     + " é incompatível com o tipo de serviço " + tipoServico);
         }
+        if (orcamento.acrescimoParafusoSuporte() && !tipoServico.cobraTaxaSocorro()) {
+            throw new IllegalArgumentException(
+                    "acréscimo de parafuso/suporte só se aplica a atendimentos de socorro");
+        }
     }
 
     private static String exigirTexto(String valor, String campo) {

@@ -38,6 +38,7 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
                 valor_pix TEXT NOT NULL,
                 valor_cartao TEXT NOT NULL,
                 taxa_socorro TEXT NOT NULL,
+                acrescimo_parafuso_suporte INTEGER NOT NULL DEFAULT 0,
                 agendado_para TEXT NOT NULL,
                 status TEXT NOT NULL
             )
@@ -46,7 +47,7 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
     private static final String CAMPOS = """
             id, cliente_id, cliente_nome, cliente_contato, veiculo, descricao_servico,
             tipo_servico, forma_pagamento, valor_pix, valor_cartao, taxa_socorro,
-            agendado_para, status
+            acrescimo_parafuso_suporte, agendado_para, status
             """;
 
     private static final String FILTRO_ATIVAS = "status IN ('ABERTA', 'EM_ANDAMENTO')";
@@ -92,6 +93,13 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
                             """)
                     .update();
         }
+        if (!colunas.contains("acrescimo_parafuso_suporte")) {
+            jdbcClient.sql("""
+                            ALTER TABLE ordens_servico
+                            ADD COLUMN acrescimo_parafuso_suporte INTEGER NOT NULL DEFAULT 0
+                            """)
+                    .update();
+        }
     }
 
     private void criarIndiceAgenda() {
@@ -106,11 +114,13 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
                         INSERT INTO ordens_servico (
                             id, cliente_id, cliente_nome, cliente_contato, veiculo,
                             descricao_servico, tipo_servico, forma_pagamento, valor_pix,
-                            valor_cartao, taxa_socorro, agendado_para, status)
+                            valor_cartao, taxa_socorro, acrescimo_parafuso_suporte,
+                            agendado_para, status)
                         VALUES (
                             :id, :clienteId, :clienteNome, :clienteContato, :veiculo,
                             :descricaoServico, :tipoServico, :formaPagamento, :valorPix,
-                            :valorCartao, :taxaSocorro, :agendadoPara, :status)
+                            :valorCartao, :taxaSocorro, :acrescimoParafusoSuporte,
+                            :agendadoPara, :status)
                         ON CONFLICT(id) DO UPDATE SET
                             cliente_id = excluded.cliente_id,
                             cliente_nome = excluded.cliente_nome,
@@ -122,6 +132,7 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
                             valor_pix = excluded.valor_pix,
                             valor_cartao = excluded.valor_cartao,
                             taxa_socorro = excluded.taxa_socorro,
+                            acrescimo_parafuso_suporte = excluded.acrescimo_parafuso_suporte,
                             agendado_para = excluded.agendado_para,
                             status = excluded.status
                         """)
@@ -136,6 +147,8 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
                 .param("valorPix", ordemServico.orcamento().valorPix().toPlainString())
                 .param("valorCartao", ordemServico.orcamento().valorCartao().toPlainString())
                 .param("taxaSocorro", ordemServico.orcamento().taxaSocorro().toPlainString())
+                .param("acrescimoParafusoSuporte",
+                        ordemServico.orcamento().acrescimoParafusoSuporte() ? 1 : 0)
                 .param("agendadoPara", ordemServico.agendadoPara().toString())
                 .param("status", ordemServico.status().name())
                 .update();
@@ -191,7 +204,8 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
         Orcamento orcamento = new Orcamento(
                 new BigDecimal(rs.getString("valor_pix")),
                 new BigDecimal(rs.getString("valor_cartao")),
-                new BigDecimal(rs.getString("taxa_socorro")));
+                new BigDecimal(rs.getString("taxa_socorro")),
+                rs.getInt("acrescimo_parafuso_suporte") != 0);
 
         return new OrdemServico(
                 rs.getString("id"),

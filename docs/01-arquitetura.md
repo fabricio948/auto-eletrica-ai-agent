@@ -18,7 +18,7 @@ cli  ->  application  ->  domain  <-  infrastructure
 | `cli` | `ChatCliRunner` |
 | `application` | `AtendimentoService`, `SessaoAtendimento`, `AgendamentoService`, `ConsultaOrdensServicoService`, `ConsultaBaseConhecimentoService`, `ExtratorIntencaoAberturaOs` |
 | `application` (portas) | `LlmClient`, `OrdemServicoRepository`, `BaseConhecimentoRepository`, `EnviadorEmailOs` |
-| `domain` | `HorarioComercial`, `RegrasAgendamento`, `DisponibilidadeAgenda`, `Cliente`, `Orcamento`, `OrdemServico`, `TipoServico`, `FormaPagamento`, `StatusOrdemServico`, `DocumentoConhecimento` |
+| `domain` | `HorarioComercial`, `RegrasAgendamento`, `DisponibilidadeAgenda`, `Cliente`, `ItemSocorro`, `Orcamento`, `OrdemServico`, `TipoServico`, `FormaPagamento`, `StatusOrdemServico`, `DocumentoConhecimento` |
 | `infrastructure` | `GroqLlmClient`, `GroqProperties`, `EnviadorEmailOsSmtp`, `EmailOsProperties`, `AgentConfiguration`, `SqliteOrdemServicoRepository`, `SqliteBaseConhecimentoRepository`, `BaseConhecimentoSeeder` |
 
 ## Fluxo de uma mensagem

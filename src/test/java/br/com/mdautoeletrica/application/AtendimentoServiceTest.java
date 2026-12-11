@@ -64,6 +64,12 @@ class AtendimentoServiceTest {
                 () -> assertTrue(prompt.contains("envio de e-mail ainda não está ativo")),
                 () -> assertTrue(prompt.contains("mecânica geral, funilaria, som")),
                 () -> assertTrue(prompt.contains("taxa de deslocamento de R$ 50,00")),
+                () -> assertTrue(prompt.contains("bateria R$ 500,00")),
+                () -> assertTrue(prompt.contains("motor de partida R$ 1.200,00")),
+                () -> assertTrue(prompt.contains("alternador R$ 1.000,00")),
+                () -> assertTrue(prompt.contains("correias R$ 110,00")),
+                () -> assertTrue(prompt.contains("acrescente R$ 120,00")),
+                () -> assertTrue(prompt.contains("\"acrescimoParafusoSuporte\": false")),
                 () -> assertTrue(prompt.contains("1 ou 2 perguntas por mensagem")),
                 () -> assertTrue(prompt.contains("Nome, Telefone e E-mail")),
                 () -> assertTrue(prompt.contains("2 OS ativas por cliente")),
@@ -86,6 +92,7 @@ class AtendimentoServiceTest {
                 .promptSistema(LocalDateTime.of(2026, 12, 14, 10, 0));
 
         assertAll(
+                () -> assertTrue(prompt.contains("Pix é à vista e sem juros")),
                 () -> assertTrue(prompt.contains("até 5x sem juros")),
                 () -> assertTrue(prompt.contains("acima de 5x há cobrança de juros")),
                 () -> assertTrue(prompt.contains("24%")),

@@ -66,14 +66,33 @@ O domínio não conhece framework nem banco. A camada `application` depende apen
 - **Prompt de atendimento v2**: identidade de assistente virtual, privacidade (nunca pedir senha, cartão, CPF ou dados sensíveis), endereço, contato humano, escopo de serviços, condução gradual e encaminhamento para humano com resumo estruturado. O prompt também recebe a lista dos próximos dias úteis (dia da semana + data), evitando que o modelo calcule datas erradas.
 - **Horário comercial determinístico**: segunda a sexta, `08:00–12:00` e `13:30–18:00`; fechado no almoço (`12:00–13:30`), após `18:00`, sábados e domingos. Quando fechado, o prompt informa quando a loja reabre.
 - **Orçamento com `BigDecimal`**: valores Pix e Cartão, taxa de deslocamento/socorro de **R$ 50,00** apenas em atendimentos do tipo `SOCORRO`.
-- **Regras de pagamento no atendimento**: Pix ou Cartão; no cartão de crédito, parcelamento em **até 5x sem juros**; acima de 5x há juros, com taxa de referência confirmada pela equipe/sistema.
+- **Regras de pagamento no atendimento**: Pix é **à vista e sem juros**; no cartão de crédito, parcelamento em **até 5x sem juros**; acima de 5x há juros, com taxa de referência confirmada pela equipe/sistema.
+- **Valores de referência no socorro (rua)**: bateria nova R$ 500,00, motor de partida novo R$ 1.200,00, alternador novo R$ 1.000,00 e correias novas R$ 110,00, sempre acrescidos da taxa de deslocamento de R$ 50,00; troca de parafuso ou suporte soma R$ 120,00. São referências sujeitas à confirmação conforme veículo/peça.
 - **Abertura de Ordem de Serviço** com validação determinística de horário e persistência em SQLite (`OS-0001`, `OS-0002`, ...).
 - **Verificação de agenda antes de confirmar o horário**: consulta as OS ativas e só persiste o agendamento dentro do expediente, com no máximo **4 carros por horário** e **intervalo mínimo de 3 horas** entre agendamentos ativos. A verificação retorna um resultado explícito (disponível ou motivo) e a recusa impede a criação da OS; nesse caso, a confirmação gerada pelo modelo é descartada e o cliente recebe o motivo real com pedido de novo horário.
-- **Confirmação da OS por e-mail** (SMTP) com dados do cliente, veículo, agendamento e orçamento. O envio é opcional (`EMAIL_OS_HABILITADO`) e nunca impede a abertura da OS: falhas ou configuração incompleta são registradas em log e a OS permanece criada.
+- **Confirmação da OS por e-mail** (SMTP) com dados do cliente, veículo, agendamento e resumo financeiro condicional. O e-mail mostra apenas a forma de pagamento escolhida e, sem valor fechado, exibe “a definir após avaliação na oficina” em vez de `R$ 0,00`. O envio é opcional (`EMAIL_OS_HABILITADO`) e nunca impede a abertura da OS: falhas ou configuração incompleta são registradas em log e a OS permanece criada.
 - **Base de conhecimento RAG** em SQLite FTS5, com ranking BM25, sanitização da consulta e seed idempotente de 7 documentos (bateria, alternador, motor de partida, chicote/fusíveis, socorro, pagamento e horários).
 - **Comando de diagnóstico `/rag`** para inspecionar no terminal o que a recuperação retorna.
 - **Segurança e tom**: orientação para casos de cheiro de queimado/fumaça/faíscas, respostas curtas, limite de piadas e proibição de piadas em emergência/reclamação.
 - **Tratamento de falha do LLM** sem encerrar o chat.
+
+---
+
+## Valores de referência — socorro na rua
+
+| Item | Valor de referência (peça nova) |
+|---|---|
+| Bateria | R$ 500,00 |
+| Motor de partida | R$ 1.200,00 |
+| Alternador | R$ 1.000,00 |
+| Correias | R$ 110,00 |
+
+- Taxa de deslocamento: **R$ 50,00** em todo atendimento `SOCORRO`.
+- Troca de parafuso ou suporte: **+ R$ 120,00**.
+- Valores de referência, sujeitos à confirmação conforme veículo/peça.
+- **Pix**: à vista, sem juros. **Cartão**: até 5x sem juros; acima de 5x com juros (taxa confirmada pela equipe).
+
+O agente envia no bloco de abertura apenas o valor base do serviço e o indicador de troca de parafuso/suporte; o sistema soma a taxa de deslocamento e o acréscimo e calcula os totais.
 
 ---
 

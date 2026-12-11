@@ -38,6 +38,28 @@ class OrcamentoTest {
     }
 
     @Test
+    void deveSomarAcrescimoDeParafusoSuporteNosTotais() {
+        Orcamento orcamento = Orcamento.para(
+                VALOR_PIX, VALOR_CARTAO, TipoServico.SOCORRO, true);
+
+        assertValor("120.00", orcamento.valorAcrescimoParafusoSuporte());
+        assertValor("270.00", orcamento.totalPix());
+        assertValor("280.00", orcamento.totalCartao());
+        assertValor("270.00", orcamento.totalPara(FormaPagamento.PIX));
+        assertValor("280.00", orcamento.totalPara(FormaPagamento.CARTAO));
+    }
+
+    @Test
+    void naoDeveSomarAcrescimoQuandoNaoAplicavel() {
+        Orcamento orcamento = Orcamento.para(
+                VALOR_PIX, VALOR_CARTAO, TipoServico.SOCORRO);
+
+        assertValor("0.00", orcamento.valorAcrescimoParafusoSuporte());
+        assertValor("150.00", orcamento.totalPix());
+        assertValor("160.00", orcamento.totalCartao());
+    }
+
+    @Test
     void deveAceitarValoresZerados() {
         Orcamento orcamento = Orcamento.para(BigDecimal.ZERO, BigDecimal.ZERO, TipoServico.OFICINA);
 

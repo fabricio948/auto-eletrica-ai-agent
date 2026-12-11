@@ -108,6 +108,31 @@ class OrdemServicoTest {
     }
 
     @Test
+    void deveRecusarAcrescimoDeParafusoSuporteForaDoSocorro() {
+        Orcamento comAcrescimo = Orcamento.para(
+                VALOR_PIX, VALOR_CARTAO, TipoServico.OFICINA, true);
+
+        assertThrows(IllegalArgumentException.class, () -> new OrdemServico(
+                "OS-0001", 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
+                "Troca de bateria", TipoServico.OFICINA,
+                FormaPagamento.PIX, comAcrescimo, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA));
+    }
+
+    @Test
+    void deveAceitarAcrescimoDeParafusoSuporteNoSocorro() {
+        Orcamento comAcrescimo = Orcamento.para(
+                VALOR_PIX, VALOR_CARTAO, TipoServico.SOCORRO, true);
+
+        OrdemServico ordemServico = new OrdemServico(
+                "OS-0001", 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
+                "Troca de bateria", TipoServico.SOCORRO,
+                FormaPagamento.PIX, comAcrescimo, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA);
+
+        assertEquals(true, ordemServico.orcamento().acrescimoParafusoSuporte());
+        assertValor("120.00", ordemServico.orcamento().valorAcrescimoParafusoSuporte());
+    }
+
+    @Test
     void deveRecusarTaxaDeSocorroIncompativelComTipoServico() {
         Orcamento comTaxa = Orcamento.para(VALOR_PIX, VALOR_CARTAO, TipoServico.SOCORRO);
         Orcamento semTaxa = Orcamento.para(VALOR_PIX, VALOR_CARTAO, TipoServico.OFICINA);
@@ -128,5 +153,10 @@ class OrdemServicoTest {
         return new OrdemServico("OS-0001", 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
                 "Troca de bateria - Fiat Uno", tipoServico, FormaPagamento.PIX,
                 orcamento, agendadoPara, StatusOrdemServico.ABERTA);
+    }
+
+    private static void assertValor(String esperado, BigDecimal atual) {
+        assertEquals(0, new BigDecimal(esperado).compareTo(atual),
+                () -> "esperado " + esperado + ", mas foi " + atual);
     }
 }

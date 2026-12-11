@@ -24,8 +24,26 @@
 - A recusa impede a criação da OS; o prompt orienta o modelo a informar o motivo e sugerir horários alternativos válidos.
 - Quando o domínio recusa o agendamento, a confirmação prematura do LLM é descartada e o cliente recebe uma mensagem determinística com o motivo real.
 
+## Valores de referência — socorro na rua
+
+- Bateria nova: **R$ 500,00**.
+- Motor de partida novo: **R$ 1.200,00**.
+- Alternador novo: **R$ 1.000,00**.
+- Correias novas: **R$ 110,00**.
+- Taxa de deslocamento: **R$ 50,00** em todo atendimento `SOCORRO`.
+- Troca de parafuso ou suporte: **+ R$ 120,00**.
+- São valores de referência, sujeitos à confirmação conforme veículo/peça; o agente não inventa valores fora dos definidos.
+- No bloco `[ABRIR_OS]`, `valorPix`/`valorCartao` trazem apenas o valor base do serviço; o indicador `acrescimoParafusoSuporte` sinaliza a troca de parafuso/suporte. O sistema soma a taxa de deslocamento e o acréscimo.
+
+## E-mail de confirmação
+
+- Mostra apenas a forma de pagamento escolhida (`PIX` ou `CARTAO`), sem misturar linhas.
+- Sem valor fechado (ex.: oficina), exibe “valor a definir após avaliação na oficina” e nunca `R$ 0,00`.
+- Com valor: detalha valor do serviço, taxa de deslocamento (se `SOCORRO`), acréscimo de parafuso/suporte (se aplicável) e o total da forma escolhida.
+- No Pix, indica “à vista, sem juros”; no Cartão, informa a condição de parcelamento/juros.
+
 ## Pagamento
 
-- Pix ou Cartão.
+- Pix é **à vista e sem juros**.
 - Cartão de crédito: **até 5x sem juros**; acima de 5x há juros, com taxa de referência (24%) sempre confirmada pela equipe/sistema.
 - O LLM não define valores fechados de peças/serviços; apenas o sistema calcula os totais da OS.

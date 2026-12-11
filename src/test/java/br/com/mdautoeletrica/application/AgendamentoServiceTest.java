@@ -64,6 +64,24 @@ class AgendamentoServiceTest {
     }
 
     @Test
+    void deveSomarDeslocamentoEAcrescimoNoAgendamentoDeSocorro() {
+        OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0055");
+        AgendamentoService service = new AgendamentoService(
+                repositorio, new ClienteRepositoryFake(), new EnviadorEmailOsFake());
+        DadosAgendamento dados = new DadosAgendamento(
+                "Maria Silva", TELEFONE, EMAIL, "Fiat Uno 2015", "Troca de bateria",
+                TipoServico.SOCORRO, FormaPagamento.PIX,
+                new BigDecimal("500.00"), new BigDecimal("520.00"), SEGUNDA_AS_DEZ, true);
+
+        OrdemServico ordemServico = service.agendar(dados);
+
+        assertValor("50.00", ordemServico.orcamento().taxaSocorro());
+        assertValor("120.00", ordemServico.orcamento().valorAcrescimoParafusoSuporte());
+        assertValor("670.00", ordemServico.orcamento().totalPix());
+        assertValor("690.00", ordemServico.orcamento().totalCartao());
+    }
+
+    @Test
     void deveRecusarAgendamentoForaDoHorarioComercialSemPersistir() {
         OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0044");
         AgendamentoService service = new AgendamentoService(

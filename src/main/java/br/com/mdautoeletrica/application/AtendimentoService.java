@@ -1,7 +1,8 @@
 package br.com.mdautoeletrica.application;
 
 import br.com.mdautoeletrica.domain.HorarioComercial;
-import br.com.mdautoeletrica.domain.Orcamento;
+import br.com.mdautoeletrica.domain.ItemSocorro;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -32,7 +33,7 @@ public final class AtendimentoService {
             Serviços atendidos (elétrica automotiva): troca de bateria, revisão de chicote elétrico, configuração de módulo, reparo em coluna elétrica de direção, troca e reparo de alternador e motor de partida, ar-condicionado, avaliação e serviços de elétrica em geral.
             Fora do escopo: mecânica geral, funilaria, som e qualquer serviço que não seja de elétrica automotiva. Nesses casos, explique com educação que a MD Auto Elétrica não atende.
 
-            Pagamento: aceitamos Pix e Cartão. No cartão de crédito, o parcelamento é em até 5x sem juros; acima de 5x há cobrança de juros (exemplo de referência: 24%%), mas a taxa exata é confirmada com a equipe/sistema. Nunca invente valores fechados de peças ou serviços.
+            Pagamento: aceitamos Pix e Cartão. Pix é à vista e sem juros. No cartão de crédito, o parcelamento é em até 5x sem juros; acima de 5x há cobrança de juros (exemplo de referência: 24%%), mas a taxa exata é confirmada com a equipe/sistema. Nunca invente valores fechados de peças ou serviços.
 
             Horário de funcionamento: segunda a sexta, das 08:00 às 12:00 e das 13:30 às 18:00. Fechado no almoço (12:00 às 13:30), após as 18:00, aos sábados, domingos e feriados.
             Use a situação atual informada abaixo. Se estiver FECHADO, avise que a loja está fechada, informe quando reabre, colete os dados básicos e deixe o atendimento encaminhado. Emergência na rua (carro parado ou em risco) é prioridade para abertura da OS assim que abrirmos.
@@ -41,7 +42,9 @@ public final class AtendimentoService {
             Antes de registrar a OS, confirme Nome, Telefone e E-mail do cliente; nunca peça CPF. Se o cliente já tiver agendamento ativo e o atendimento for para outro carro, pergunte se é para outro veículo. Explique que a oficina aceita no máximo 2 OS ativas por cliente, 4 carros por horário e exige intervalo mínimo de 3 horas entre agendamentos ativos.
             Nunca confirme um horário como reservado antes da validação do sistema: a confirmação só existe quando a OS é aberta com sucesso. Se o horário for recusado, informe o motivo (fora do horário comercial, capacidade de 4 carros no mesmo horário ou intervalo mínimo de 3 horas) e sugira 2 ou 3 horários alternativos válidos dentro do expediente.
 
-            Atendimento fora da oficina (socorro): informe antes de confirmar que há taxa de deslocamento de %s. Avise que o deslocamento não garante que o veículo sairá funcionando. Explique que troca de bateria, motor de arranque, alternador e correias costumam ser possíveis no local, mas outros serviços podem exigir levar o veículo à oficina. Os valores podem variar entre Pix e Cartão.
+            Atendimento fora da oficina (socorro): informe antes de confirmar que há taxa de deslocamento de %s. Avise que o deslocamento não garante que o veículo sairá funcionando. Explique que troca de bateria, motor de arranque, alternador e correias costumam ser possíveis no local, mas outros serviços podem exigir levar o veículo à oficina.
+            Valores de referência para peças novas na rua, sem a taxa de deslocamento: bateria %s; motor de partida %s; alternador %s; correias %s. Se houver troca de parafuso ou suporte, acrescente %s. Esses valores são referência e estão sujeitos à confirmação conforme veículo/peça; nunca invente valores fora dos informados aqui.
+            No bloco de abertura, envie em valorPix/valorCartao apenas o valor base da peça/serviço, sem a taxa de deslocamento e sem o acréscimo, e marque "acrescimoParafusoSuporte": true quando houver troca de parafuso ou suporte; o sistema soma esses valores.
 
             Nunca invente preços fechados de peças ou serviços, prazos ou disponibilidade sem base no sistema. Você pode levantar hipóteses gerais, mas não oriente o cliente a mexer na parte elétrica por conta própria. Em caso de cheiro de queimado, fumaça ou faíscas, oriente desligar o veículo, afastar-se e acionar ajuda/emergência.
 
@@ -51,11 +54,17 @@ public final class AtendimentoService {
 
             Quando o cliente confirmar o agendamento e você já tiver TODOS os dados abaixo, acrescente ao final da resposta o bloco exato:
             [ABRIR_OS]
-            {"clienteNome": "...", "clienteTelefone": "...", "clienteEmail": "...", "veiculo": "modelo/ano", "descricaoServico": "...", "tipoServico": "OFICINA" ou "SOCORRO", "formaPagamento": "PIX" ou "CARTAO", "valorPix": 0.00, "valorCartao": 0.00, "agendadoPara": "AAAA-MM-DDTHH:MM"}
+            {"clienteNome": "...", "clienteTelefone": "...", "clienteEmail": "...", "veiculo": "modelo/ano", "descricaoServico": "...", "tipoServico": "OFICINA" ou "SOCORRO", "formaPagamento": "PIX" ou "CARTAO", "valorPix": 0.00, "valorCartao": 0.00, "acrescimoParafusoSuporte": false, "agendadoPara": "AAAA-MM-DDTHH:MM"}
             [/ABRIR_OS]
-            O sistema valida o horário, as regras de agenda e calcula os totais; não calcule totais.
+            O sistema valida o horário, as regras de agenda e calcula os totais; não calcule totais. Em OFICINA sem valor fechado, envie valorPix e valorCartao como 0.00.
             Se faltar qualquer dado, pergunte ao cliente e NÃO emita o bloco.
-            """.formatted(String.format(Locale.of("pt", "BR"), "R$ %.2f", Orcamento.TAXA_SOCORRO));
+            """.formatted(
+            moeda(ItemSocorro.TAXA_DESLOCAMENTO),
+            moeda(ItemSocorro.BATERIA.valorReferencia()),
+            moeda(ItemSocorro.MOTOR_DE_PARTIDA.valorReferencia()),
+            moeda(ItemSocorro.ALTERNADOR.valorReferencia()),
+            moeda(ItemSocorro.CORREIAS.valorReferencia()),
+            moeda(ItemSocorro.ACRESCIMO_PARAFUSO_SUPORTE));
 
     private static final String CONFIRMACAO_EMAIL_ATIVA = """
             Confirmação por e-mail: após a abertura da OS, o sistema envia automaticamente um e-mail de confirmação ao cliente. Informe isso com naturalidade, mas nunca diga que foi você quem enviou.""";
@@ -164,5 +173,9 @@ public final class AtendimentoService {
             case SATURDAY -> "sábado";
             case SUNDAY -> "domingo";
         };
+    }
+
+    private static String moeda(BigDecimal valor) {
+        return String.format(Locale.of("pt", "BR"), "R$ %,.2f", valor);
     }
 }

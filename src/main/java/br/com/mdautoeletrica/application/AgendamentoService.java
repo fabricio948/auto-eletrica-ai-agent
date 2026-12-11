@@ -55,7 +55,8 @@ public final class AgendamentoService {
         RegrasAgendamento.validar(cliente.id(), dados.veiculo(), dados.agendadoPara(), ativas);
 
         Orcamento orcamento = Orcamento.para(
-                dados.valorPix(), dados.valorCartao(), dados.tipoServico());
+                dados.valorPix(), dados.valorCartao(), dados.tipoServico(),
+                dados.acrescimoParafusoSuporte());
 
         OrdemServico ordemServico = new OrdemServico(
                 repositorio.proximoId(),

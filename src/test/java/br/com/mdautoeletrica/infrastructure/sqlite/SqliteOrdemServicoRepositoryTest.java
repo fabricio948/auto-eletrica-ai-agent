@@ -63,6 +63,24 @@ class SqliteOrdemServicoRepositoryTest {
     }
 
     @Test
+    void devePersistirAcrescimoDeParafusoSuporte() {
+        Orcamento orcamento = Orcamento.para(
+                new BigDecimal("500.00"), new BigDecimal("520.00"),
+                TipoServico.SOCORRO, true);
+        OrdemServico original = new OrdemServico(
+                "OS-0001", 7, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
+                "Troca de bateria", TipoServico.SOCORRO, FormaPagamento.PIX,
+                orcamento, SEGUNDA_AS_NOVE_E_MEIA, StatusOrdemServico.ABERTA);
+
+        repositorio.salvar(original);
+        OrdemServico encontrada = repositorio.buscarPorId("OS-0001").orElseThrow();
+
+        assertTrue(encontrada.orcamento().acrescimoParafusoSuporte());
+        assertValor("120.00", encontrada.orcamento().valorAcrescimoParafusoSuporte());
+        assertValor("670.00", encontrada.orcamento().totalPix());
+    }
+
+    @Test
     void deveRetornarVazioAoBuscarIdInexistente() {
         assertTrue(repositorio.buscarPorId("OS-9999").isEmpty());
     }

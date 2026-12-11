@@ -78,7 +78,8 @@ public final class ExtratorIntencaoAberturaOs {
                     enumObrigatorio(node, "formaPagamento", FormaPagamento.class),
                     decimalObrigatorio(node, "valorPix"),
                     decimalObrigatorio(node, "valorCartao"),
-                    dataHoraObrigatoria(node, "agendadoPara"));
+                    dataHoraObrigatoria(node, "agendadoPara"),
+                    booleanoOpcional(node, "acrescimoParafusoSuporte"));
         } catch (JsonProcessingException e) {
             throw new IllegalArgumentException("dados de agendamento inválidos: JSON malformado", e);
         }
@@ -117,6 +118,17 @@ public final class ExtratorIntencaoAberturaOs {
             }
         }
         throw new IllegalArgumentException("campo '" + campo + "' inválido");
+    }
+
+    private static boolean booleanoOpcional(JsonNode node, String campo) {
+        JsonNode valor = node.get(campo);
+        if (valor == null || valor.isNull()) {
+            return false;
+        }
+        if (!valor.isBoolean()) {
+            throw new IllegalArgumentException("campo '" + campo + "' deve ser booleano");
+        }
+        return valor.asBoolean();
     }
 
     private static LocalDateTime dataHoraObrigatoria(JsonNode node, String campo) {
