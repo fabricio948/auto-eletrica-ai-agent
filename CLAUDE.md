@@ -2,8 +2,8 @@
 
 ## Escopo e Responsabilidade
 - Você atua como assistente técnico de apoio no terminal/workspace para implementar, testar e manter o projeto em **Java 25 + Spring Boot 3.5 + Maven**.
-- Siga estritamente a arquitetura em camadas (`cli`, `application`, `domain`, `infrastructure`) e os arquivos em `docs/`.
-- O `domain` é Java puro (sem Spring ou JDBC); a `application` concentra casos de uso e portas; a `infrastructure` implementa os adaptadores; o `cli` apenas conversa com a `application`.
+- Siga estritamente a arquitetura em camadas (`web`, `application`, `domain`, `infrastructure`) e os arquivos em `docs/`.
+- O `domain` é Java puro (sem Spring ou JDBC); a `application` concentra casos de uso e portas; a `infrastructure` implementa os adaptadores; o `web` expõe o webhook do WhatsApp e apenas conversa com a `application`.
 - Não adicione dependências ou serviços fora da etapa atual sem alinhamento prévio.
 
 ## Regras de Negócio
@@ -13,7 +13,7 @@
 - **Pagamento**: Pix é **à vista e sem juros**. Cartão de crédito: parcelamento em **até 5x sem juros**; acima de 5x há juros (taxa de referência de 24%, sempre confirmada pela equipe/sistema). Não inventar valores fechados de peças/serviços, prazos, disponibilidade ou diagnóstico.
 - **Abertura de OS**: o LLM emite o bloco `[ABRIR_OS]` com JSON; o parsing é determinístico (`ExtratorIntencaoAberturaOs`), o domínio valida e a `application` persiste. Se faltar dado, o bloco não deve ser emitido.
 - **Socorro fora da oficina**: informar a taxa antes de confirmar; o deslocamento não garante que o veículo sairá funcionando.
-- **Endereço no socorro**: em `SOCORRO`, exigir **Rua, Número e CEP** (Ponto de referência é opcional) antes de abrir a OS; exibir no e-mail e no `/os`. Em `OFICINA`, não pedir endereço; se o veículo não se movimentar, a oficina não busca o veículo (não faz guincho/reboque) e não indica guincho.
+- **Endereço no socorro**: em `SOCORRO`, exigir **Rua, Número e CEP** (Ponto de referência é opcional) antes de abrir a OS; exibir no e-mail de confirmação. Em `OFICINA`, não pedir endereço; se o veículo não se movimentar, a oficina não busca o veículo (não faz guincho/reboque) e não indica guincho.
 - **Peças no socorro**: trabalhar apenas com peça nova; usada ou reparo tem valor de referência da metade do novo e depende de disponibilidade/avaliação na oficina. Troca de parafuso ou periférico é avaliada e cobrada pelo profissional no local.
 - **Cancelamento**: na `OFICINA`, até **3 horas antes** do horário agendado; no `SOCORRO`, chegada de até **1h30** e cancelamento até **30 minutos antes** do prazo final de chegada; após esse limite, cobrar a taxa de deslocamento de **R$ 50,00**.
 - **Segurança**: em caso de cheiro de queimado, fumaça ou faíscas, orientar desligar o veículo, afastar-se e acionar ajuda/emergência; não orientar o cliente a mexer na parte elétrica por conta própria.

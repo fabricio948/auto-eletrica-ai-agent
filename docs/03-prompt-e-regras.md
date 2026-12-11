@@ -30,7 +30,7 @@
 - `OFICINA`: não pedir endereço do cliente; se o veículo não se movimentar, a oficina **não busca o veículo (não faz guincho/reboque) e não indica guincho**.
 - Peças: na rua trabalhamos apenas com **peça nova**; usada ou reparo tem valor de referência da metade do novo e depende de disponibilidade/avaliação na oficina. Parafuso ou periférico é avaliado e cobrado pelo profissional no local.
 - Cancelamento: na `OFICINA`, até **3 horas antes**; no `SOCORRO`, chegada de até **1h30** e cancelamento até **30 minutos antes** do prazo final de chegada; após esse limite, taxa de deslocamento de **R$ 50,00**.
-- O endereço de atendimento aparece no e-mail de confirmação e no comando `/os`.
+- O endereço de atendimento aparece no e-mail de confirmação da OS.
 
 ## Valores de referência — socorro na rua
 

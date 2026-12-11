@@ -190,7 +190,30 @@ curl -X POST http://localhost:8080/api/webhooks/whatsapp \
 
 > Para testar sem enviar mensagens reais, preencha `WHATSAPP_TEST_REFERENCE_PHONE`: todos os envios são redirecionados para esse número.
 
-No painel da Meta, cadastre a URL pública do webhook (`https://seu-dominio/api/webhooks/whatsapp`) com o mesmo token definido em `WHATSAPP_VERIFY_TOKEN`, assinando o campo `messages`.
+### Configuração na Meta (teste)
+
+A Meta precisa de uma URL pública HTTPS. Em desenvolvimento, suba um túnel para a porta 8080:
+
+```bash
+cloudflared tunnel --url http://localhost:8080
+# URL exibida: https://<aleatorio>.trycloudflare.com
+```
+
+No painel da Meta (**WhatsApp → Configuration → Webhook**):
+
+1. **Callback URL:** `https://<aleatorio>.trycloudflare.com/api/webhooks/whatsapp`.
+2. **Verify token:** o mesmo valor de `WHATSAPP_VERIFY_TOKEN` do `.env` (sem aspas ou espaços).
+3. Clique em **Verify and save** e assine o campo **`messages`**.
+4. Em **Subscribe**, inscreva a conta do WhatsApp (WABA) no app.
+5. Em **API Setup → To → Manage phone number list**, adicione o número que vai receber as respostas (a Meta confirma por código) e envie uma mensagem para o número de teste comercial.
+
+| Sintoma | Causa provável |
+|---|---|
+| `403` na verificação | Verify token diferente do `.env` |
+| `#131030 Recipient phone number not in allowed list` | Destinatário fora da lista do app de teste |
+| Verificação `200`, mas nenhum evento chega | Campo `messages` ou conta/WABA não inscritos |
+
+> O quick tunnel é temporário: ao reiniciar, a URL muda e precisa ser atualizada no painel. O access token do painel também expira; para produção use token permanente de System User e remova `WHATSAPP_TEST_REFERENCE_PHONE` para responder ao remetente real.
 
 ---
 
@@ -268,6 +291,7 @@ src/main/java/br/com/mdautoeletrica/
 - [x] Envio de e-mail de confirmação da OS via SMTP (`EnviadorEmailOs`), opcional e resiliente a falhas.
 - [x] Verificação de agenda antes de confirmar o horário de um agendamento (horário comercial, capacidade de 4 carros e intervalo mínimo de 3 horas).
 - [x] API HTTP com webhook do WhatsApp Cloud API, sessões por número, idempotência e envio de respostas via `RestClient`.
+- [x] Integração validada de ponta a ponta com a Meta: verificação do callback, campo `messages` e conta/WABA inscritos, recebimento de mensagem real e resposta entregue pela Cloud API.
 
 ### Próximas etapas
 
