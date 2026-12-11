@@ -69,7 +69,8 @@ public final class AgendamentoService {
                 dados.formaPagamento(),
                 orcamento,
                 dados.agendadoPara(),
-                StatusOrdemServico.ABERTA);
+                StatusOrdemServico.ABERTA,
+                dados.enderecoAtendimento());
 
         repositorio.salvar(ordemServico);
         enviarConfirmacao(cliente, ordemServico);

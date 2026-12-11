@@ -5,6 +5,7 @@ import br.com.mdautoeletrica.domain.Cliente;
 import br.com.mdautoeletrica.domain.FormaPagamento;
 import br.com.mdautoeletrica.domain.Orcamento;
 import br.com.mdautoeletrica.domain.OrdemServico;
+import br.com.mdautoeletrica.domain.TipoServico;
 import br.com.mdautoeletrica.infrastructure.config.EmailOsProperties;
 import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
@@ -41,10 +42,11 @@ public final class EnviadorEmailOsSmtp implements EnviadorEmailOs {
             Serviço: %s
             Tipo de atendimento: %s
             Agendamento: %s
-            Forma de pagamento: %s
+            %sForma de pagamento: %s
+            %s
             %s
 
-            Endereço: Rua Liro Teles, São Mateus, SP (perto do Atacadão).
+            Oficina: Rua Liro Teles, São Mateus, SP (perto do Atacadão).
             Contato: (51) 9911-5355.
 
             Esta mensagem foi gerada automaticamente. Em caso de dúvida, fale com a equipe.
@@ -77,6 +79,10 @@ public final class EnviadorEmailOsSmtp implements EnviadorEmailOs {
         mensagem.setFrom(properties.remetente());
         mensagem.setTo(cliente.email());
         mensagem.setSubject(ASSUNTO.formatted(ordemServico.id()));
+        String linhaEndereco = ordemServico.temEnderecoAtendimento()
+                ? "Endereço de atendimento: "
+                        + ordemServico.enderecoAtendimento().resumo() + "\n"
+                : "";
         mensagem.setText(CORPO.formatted(
                 cliente.nome(),
                 ordemServico.id(),
@@ -84,8 +90,10 @@ public final class EnviadorEmailOsSmtp implements EnviadorEmailOs {
                 ordemServico.descricaoServico(),
                 ordemServico.tipoServico(),
                 ordemServico.agendadoPara().format(FORMATO_AGENDAMENTO),
+                linhaEndereco,
                 ordemServico.formaPagamento().descricao(),
-                resumoValores(ordemServico)));
+                resumoValores(ordemServico),
+                observacoes(ordemServico)));
         mailSender.send(mensagem);
         LOG.info("Confirmação da OS {} enviada para {}.", ordemServico.id(), cliente.email());
     }
@@ -123,6 +131,25 @@ public final class EnviadorEmailOsSmtp implements EnviadorEmailOs {
                 linhas.add("Condição de pagamento: " + forma.condicao() + ".");
                 linhas.add("Total no Cartão: " + moeda(total));
             }
+        }
+        return String.join("\n", linhas);
+    }
+
+    private static String observacoes(OrdemServico ordemServico) {
+        List<String> linhas = new ArrayList<>();
+        linhas.add("Observações:");
+        if (ordemServico.tipoServico() == TipoServico.SOCORRO) {
+            linhas.add("- No socorro na rua trabalhamos apenas com peça nova. Peça usada ou "
+                    + "reparo tem valor de referência da metade do novo (ex.: motor de partida "
+                    + "novo R$ 1.200,00; usado ou reparo R$ 600,00) e depende de "
+                    + "disponibilidade/avaliação na oficina.");
+            linhas.add("- Eventual troca de parafuso ou periférico será avaliada e cobrada pelo "
+                    + "profissional no local mediante avaliação.");
+            linhas.add("- Prazo de chegada: até 1h30. Cancelamento: até 30 minutos antes do "
+                    + "prazo final de chegada; após esse limite, é cobrada a taxa de "
+                    + "deslocamento de R$ 50,00.");
+        } else {
+            linhas.add("- Cancelamento: até 3 horas antes do horário agendado.");
         }
         return String.join("\n", linhas);
     }

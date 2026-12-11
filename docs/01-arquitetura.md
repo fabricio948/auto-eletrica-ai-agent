@@ -18,7 +18,7 @@ cli  ->  application  ->  domain  <-  infrastructure
 | `cli` | `ChatCliRunner` |
 | `application` | `AtendimentoService`, `SessaoAtendimento`, `AgendamentoService`, `ConsultaOrdensServicoService`, `ConsultaBaseConhecimentoService`, `ExtratorIntencaoAberturaOs` |
 | `application` (portas) | `LlmClient`, `OrdemServicoRepository`, `BaseConhecimentoRepository`, `EnviadorEmailOs` |
-| `domain` | `HorarioComercial`, `RegrasAgendamento`, `DisponibilidadeAgenda`, `Cliente`, `ItemSocorro`, `Orcamento`, `OrdemServico`, `TipoServico`, `FormaPagamento`, `StatusOrdemServico`, `DocumentoConhecimento` |
+| `domain` | `HorarioComercial`, `RegrasAgendamento`, `DisponibilidadeAgenda`, `Cliente`, `EnderecoAtendimento`, `ItemSocorro`, `Orcamento`, `OrdemServico`, `TipoServico`, `FormaPagamento`, `StatusOrdemServico`, `DocumentoConhecimento` |
 | `infrastructure` | `GroqLlmClient`, `GroqProperties`, `EnviadorEmailOsSmtp`, `EmailOsProperties`, `AgentConfiguration`, `SqliteOrdemServicoRepository`, `SqliteBaseConhecimentoRepository`, `BaseConhecimentoSeeder` |
 
 ## Fluxo de uma mensagem
@@ -28,7 +28,7 @@ cli  ->  application  ->  domain  <-  infrastructure
 3. O prompt de sistema v2 é montado com a situação da loja, data/hora atuais (`Clock`) e o contexto RAG.
 4. `LlmClient` (Groq) gera a resposta.
 5. Se houver o bloco `[ABRIR_OS]`, `ExtratorIntencaoAberturaOs` faz o parsing determinístico do JSON.
-6. O domínio valida horário comercial, disponibilidade da agenda (capacidade de 4 carros por horário e intervalo mínimo de 3 horas), tipo de serviço e taxa; o sistema calcula os totais com `BigDecimal`. Horário indisponível impede a persistência.
+6. O domínio valida horário comercial, disponibilidade da agenda (capacidade de 4 carros por horário e intervalo mínimo de 3 horas), endereço obrigatório no socorro (rua, número e CEP), tipo de serviço e taxa; o sistema calcula os totais com `BigDecimal`. Horário indisponível ou endereço ausente no socorro impede a persistência.
 7. `AgendamentoService` persiste a Ordem de Serviço no SQLite.
 8. Com o envio configurado, `AgendamentoService` aciona o `EnviadorEmailOs` (adaptador SMTP) para enviar a confirmação ao cliente. Falha ou configuração incompleta é registrada em log e não desfaz a OS.
 

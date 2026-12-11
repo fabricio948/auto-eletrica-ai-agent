@@ -81,7 +81,7 @@ class SessaoAtendimentoTest {
         String resposta = """
                 Certo, socorro confirmado para segunda às 15h.
                 [ABRIR_OS]
-                {"clienteNome":"João Souza","clienteTelefone":"11988887777","clienteEmail":"joao@exemplo.com","veiculo":"Gol 2018","descricaoServico":"Pane seca - Gol","tipoServico":"SOCORRO","formaPagamento":"CARTAO","valorPix":100.00,"valorCartao":110.00,"agendadoPara":"2026-12-14T15:00"}
+                {"clienteNome":"João Souza","clienteTelefone":"11988887777","clienteEmail":"joao@exemplo.com","veiculo":"Gol 2018","descricaoServico":"Pane seca - Gol","tipoServico":"SOCORRO","formaPagamento":"CARTAO","valorPix":100.00,"valorCartao":110.00,"enderecoAtendimento":{"rua":"Rua das Flores","numero":"123","cep":"12345-678"},"agendadoPara":"2026-12-14T15:00"}
                 [/ABRIR_OS]
                 """;
         OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0200");
@@ -114,6 +114,25 @@ class SessaoAtendimentoTest {
         assertTrue(resultado.ordemServico().isEmpty());
         assertTrue(resultado.texto().contains("Não foi possível abrir a OS"));
         assertTrue(resultado.texto().contains("horário comercial"));
+        assertTrue(repositorio.vazio());
+    }
+
+    @Test
+    void deveRecusarSocorroSemEnderecoSemPersistir() {
+        String resposta = """
+                Vou registrar o socorro.
+                [ABRIR_OS]
+                {"clienteNome":"João Souza","clienteTelefone":"11988887777","clienteEmail":"joao@exemplo.com","veiculo":"Gol 2018","descricaoServico":"Pane seca - Gol","tipoServico":"SOCORRO","formaPagamento":"CARTAO","valorPix":100.00,"valorCartao":110.00,"agendadoPara":"2026-12-14T15:00"}
+                [/ABRIR_OS]
+                """;
+        OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0302");
+        SessaoAtendimento sessao = sessao(new LlmClientFake(resposta), repositorio);
+
+        RespostaAtendimento resultado = sessao.enviar("Preciso de socorro hoje às 15h");
+
+        assertTrue(resultado.ordemServico().isEmpty());
+        assertTrue(resultado.texto().contains("endereço"));
+        assertFalse(resultado.texto().contains("Vou registrar o socorro."));
         assertTrue(repositorio.vazio());
     }
 

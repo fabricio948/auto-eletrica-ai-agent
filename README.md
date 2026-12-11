@@ -54,7 +54,7 @@ O domínio não conhece framework nem banco. A camada `application` depende apen
 3. O prompt de sistema (v2) é montado com data/hora atuais, situação da loja e contexto RAG.
 4. O LLM gera a resposta.
 5. Se houver bloco `[ABRIR_OS]`, o `ExtratorIntencaoAberturaOs` faz o parsing determinístico.
-6. O domínio valida o horário comercial, consulta a disponibilidade da agenda (capacidade de 4 carros por horário e intervalo mínimo de 3 horas), o tipo de serviço e as taxas; o sistema calcula os totais. Horário indisponível impede a persistência.
+6. O domínio valida o horário comercial, consulta a disponibilidade da agenda (capacidade de 4 carros por horário e intervalo mínimo de 3 horas), exige endereço completo no socorro (rua, número e CEP), o tipo de serviço e as taxas; o sistema calcula os totais. Horário indisponível ou endereço ausente no socorro impede a persistência.
 7. A Ordem de Serviço é persistida no SQLite.
 8. Se o envio de e-mail estiver configurado, o `EnviadorEmailOs` dispara a confirmação ao cliente; falha ou ausência de configuração apenas é registrada, sem desfazer a OS.
 
@@ -70,7 +70,9 @@ O domínio não conhece framework nem banco. A camada `application` depende apen
 - **Valores de referência no socorro (rua)**: bateria nova R$ 500,00, motor de partida novo R$ 1.200,00, alternador novo R$ 1.000,00 e correias novas R$ 110,00, sempre acrescidos da taxa de deslocamento de R$ 50,00; troca de parafuso ou suporte soma R$ 120,00. São referências sujeitas à confirmação conforme veículo/peça.
 - **Abertura de Ordem de Serviço** com validação determinística de horário e persistência em SQLite (`OS-0001`, `OS-0002`, ...).
 - **Verificação de agenda antes de confirmar o horário**: consulta as OS ativas e só persiste o agendamento dentro do expediente, com no máximo **4 carros por horário** e **intervalo mínimo de 3 horas** entre agendamentos ativos. A verificação retorna um resultado explícito (disponível ou motivo) e a recusa impede a criação da OS; nesse caso, a confirmação gerada pelo modelo é descartada e o cliente recebe o motivo real com pedido de novo horário.
-- **Confirmação da OS por e-mail** (SMTP) com dados do cliente, veículo, agendamento e resumo financeiro condicional. O e-mail mostra apenas a forma de pagamento escolhida e, sem valor fechado, exibe “a definir após avaliação na oficina” em vez de `R$ 0,00`. O envio é opcional (`EMAIL_OS_HABILITADO`) e nunca impede a abertura da OS: falhas ou configuração incompleta são registradas em log e a OS permanece criada.
+- **Endereço no socorro**: em `SOCORRO`, a OS exige **Rua, Número e CEP** (Ponto de referência é opcional) e o endereço aparece no e-mail de confirmação e no `/os`. Em `OFICINA`, o endereço não é pedido; a oficina não busca o veículo (não faz guincho/reboque) e não indica guincho.
+- **Peças e cancelamento**: na rua trabalhamos apenas com peça nova; peça usada ou reparo tem valor de referência da metade do novo e depende de disponibilidade/avaliação na oficina. Troca de parafuso ou periférico é avaliada e cobrada pelo profissional no local. Cancelamento na `OFICINA` até 3 horas antes; no `SOCORRO`, prazo de chegada de até 1h30 e cancelamento até 30 minutos antes do prazo final (após esse limite, taxa de deslocamento de R$ 50,00).
+- **Confirmação da OS por e-mail** (SMTP) com dados do cliente, veículo, agendamento, endereço de socorro e resumo financeiro condicional. O e-mail mostra apenas a forma de pagamento escolhida e, sem valor fechado, exibe “a definir após avaliação na oficina” em vez de `R$ 0,00`, além dos avisos de peças e cancelamento. O envio é opcional (`EMAIL_OS_HABILITADO`) e nunca impede a abertura da OS: falhas ou configuração incompleta são registradas em log e a OS permanece criada.
 - **Base de conhecimento RAG** em SQLite FTS5, com ranking BM25, sanitização da consulta e seed idempotente de 7 documentos (bateria, alternador, motor de partida, chicote/fusíveis, socorro, pagamento e horários).
 - **Comando de diagnóstico `/rag`** para inspecionar no terminal o que a recuperação retorna.
 - **Segurança e tom**: orientação para casos de cheiro de queimado/fumaça/faíscas, respostas curtas, limite de piadas e proibição de piadas em emergência/reclamação.
@@ -190,7 +192,7 @@ O chat sempre começa vazio (o histórico fica apenas em memória). Apagar o ban
 
 | Comando | Ação |
 |---|---|
-| `/os` | Lista as Ordens de Serviço registradas |
+| `/os` | Lista as Ordens de Serviço registradas (com endereço nos atendimentos de socorro) |
 | `/rag <termo>` | Mostra os documentos recuperados da base de conhecimento para o termo |
 | `sair` / `exit` | Encerra o atendimento |
 | `Ctrl+D` | Encerra ao final da entrada padrão |

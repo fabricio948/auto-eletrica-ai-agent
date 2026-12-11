@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import br.com.mdautoeletrica.domain.Cliente;
+import br.com.mdautoeletrica.domain.EnderecoAtendimento;
 import br.com.mdautoeletrica.domain.FormaPagamento;
 import br.com.mdautoeletrica.domain.Orcamento;
 import br.com.mdautoeletrica.domain.OrdemServico;
@@ -29,6 +30,8 @@ class EnviadorEmailOsSmtpTest {
             1, "Maria Silva", "11 99999-0000", "maria@exemplo.com");
     private static final LocalDateTime AGENDAMENTO =
             LocalDateTime.of(2026, 12, 14, 10, 0);
+    private static final EnderecoAtendimento ENDERECO = new EnderecoAtendimento(
+            "Rua das Flores", "123", "12345-678", "Perto da praça");
 
     @Test
     void deveEnviarConfirmacaoComApenasOsValoresDaFormaEscolhida() {
@@ -49,7 +52,11 @@ class EnviadorEmailOsSmtpTest {
                         .contains("Total no Pix (à vista, sem juros): R$ 100,00")),
                 () -> assertFalse(mensagem.getText().contains("R$ 110,00")),
                 () -> assertFalse(mensagem.getText().contains("Total no Cartão")),
-                () -> assertFalse(mensagem.getText().contains("R$ 0,00")));
+                () -> assertFalse(mensagem.getText().contains("R$ 0,00")),
+                () -> assertFalse(mensagem.getText().contains("Endereço de atendimento")),
+                () -> assertTrue(mensagem.getText()
+                        .contains("Cancelamento: até 3 horas antes")),
+                () -> assertFalse(mensagem.getText().contains("peça nova")));
     }
 
     @Test
@@ -79,7 +86,15 @@ class EnviadorEmailOsSmtpTest {
                 () -> assertTrue(mensagem.getText()
                         .contains("Total no Pix (à vista, sem juros): R$ 550,00")),
                 () -> assertFalse(mensagem.getText().contains("Total no Cartão")),
-                () -> assertFalse(mensagem.getText().contains("R$ 520,00")));
+                () -> assertFalse(mensagem.getText().contains("R$ 520,00")),
+                () -> assertTrue(mensagem.getText().contains(
+                        "Endereço de atendimento: Rua das Flores, 123 - CEP 12345-678 "
+                                + "(referência: Perto da praça)")),
+                () -> assertTrue(mensagem.getText().contains("apenas com peça nova")),
+                () -> assertTrue(mensagem.getText()
+                        .contains("parafuso ou periférico")),
+                () -> assertTrue(mensagem.getText().contains("até 1h30")),
+                () -> assertTrue(mensagem.getText().contains("30 minutos antes")));
     }
 
     @Test
@@ -158,7 +173,7 @@ class EnviadorEmailOsSmtpTest {
                                       Orcamento orcamento) {
         return new OrdemServico("OS-0042", 1, "Maria Silva", "11 99999-0000",
                 "Fiat Uno 2015", "Troca de bateria", tipoServico, formaPagamento,
-                orcamento, AGENDAMENTO, StatusOrdemServico.ABERTA);
+                orcamento, AGENDAMENTO, StatusOrdemServico.ABERTA, ENDERECO);
     }
 
     private static EmailOsProperties properties(boolean habilitado, String host) {

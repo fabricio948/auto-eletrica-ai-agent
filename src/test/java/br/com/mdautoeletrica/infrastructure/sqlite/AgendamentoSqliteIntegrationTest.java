@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import br.com.mdautoeletrica.application.AgendamentoService;
 import br.com.mdautoeletrica.application.DadosAgendamento;
+import br.com.mdautoeletrica.domain.EnderecoAtendimento;
 import br.com.mdautoeletrica.domain.FormaPagamento;
 import br.com.mdautoeletrica.domain.Orcamento;
 import br.com.mdautoeletrica.domain.OrdemServico;
@@ -108,6 +109,37 @@ class AgendamentoSqliteIntegrationTest {
                 "maria@exemplo.com", "Onix", SEGUNDA_AS_QUATORZE));
 
         assertEquals(2, repositorio.listar().size());
+    }
+
+    @Test
+    void deveConfirmarSocorroComEnderecoCompleto() {
+        EnderecoAtendimento endereco = new EnderecoAtendimento(
+                "Rua das Flores", "123", "12345-678", "Perto da praça");
+        DadosAgendamento dados = new DadosAgendamento(
+                "Maria", "11 90000-0001", "maria@exemplo.com", "Fiat Uno",
+                "Pane seca", TipoServico.SOCORRO, FormaPagamento.PIX,
+                new BigDecimal("500.00"), new BigDecimal("520.00"),
+                SEGUNDA_AS_DEZ, false, endereco);
+
+        OrdemServico ordemServico = service.agendar(dados);
+
+        assertEquals(endereco, ordemServico.enderecoAtendimento());
+        assertEquals(endereco, repositorio.buscarPorId("OS-0001").orElseThrow()
+                .enderecoAtendimento());
+    }
+
+    @Test
+    void deveBloquearSocorroSemEnderecoSemPersistir() {
+        DadosAgendamento dados = new DadosAgendamento(
+                "Maria", "11 90000-0001", "maria@exemplo.com", "Fiat Uno",
+                "Pane seca", TipoServico.SOCORRO, FormaPagamento.PIX,
+                new BigDecimal("500.00"), new BigDecimal("520.00"), SEGUNDA_AS_DEZ);
+
+        IllegalArgumentException erro = assertThrows(IllegalArgumentException.class,
+                () -> service.agendar(dados));
+
+        assertTrue(erro.getMessage().contains("endereço"));
+        assertTrue(repositorio.listar().isEmpty());
     }
 
     @Test

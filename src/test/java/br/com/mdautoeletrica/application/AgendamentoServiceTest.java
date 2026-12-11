@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import br.com.mdautoeletrica.domain.Cliente;
+import br.com.mdautoeletrica.domain.EnderecoAtendimento;
 import br.com.mdautoeletrica.domain.FormaPagamento;
 import br.com.mdautoeletrica.domain.Orcamento;
 import br.com.mdautoeletrica.domain.OrdemServico;
@@ -23,6 +24,8 @@ class AgendamentoServiceTest {
     private static final LocalDateTime SEGUNDA_AS_DEZ = LocalDateTime.of(2026, 12, 7, 10, 0);
     private static final String TELEFONE = "11 99999-0000";
     private static final String EMAIL = "maria@exemplo.com";
+    private static final EnderecoAtendimento ENDERECO = new EnderecoAtendimento(
+            "Rua das Flores", "123", "12345-678", "Perto da praça");
 
     @Test
     void deveAgendarOrdemServicoDeOficinaSemTaxaDeSocorro() {
@@ -71,7 +74,8 @@ class AgendamentoServiceTest {
         DadosAgendamento dados = new DadosAgendamento(
                 "Maria Silva", TELEFONE, EMAIL, "Fiat Uno 2015", "Troca de bateria",
                 TipoServico.SOCORRO, FormaPagamento.PIX,
-                new BigDecimal("500.00"), new BigDecimal("520.00"), SEGUNDA_AS_DEZ, true);
+                new BigDecimal("500.00"), new BigDecimal("520.00"), SEGUNDA_AS_DEZ,
+                true, ENDERECO);
 
         OrdemServico ordemServico = service.agendar(dados);
 
@@ -79,6 +83,24 @@ class AgendamentoServiceTest {
         assertValor("120.00", ordemServico.orcamento().valorAcrescimoParafusoSuporte());
         assertValor("670.00", ordemServico.orcamento().totalPix());
         assertValor("690.00", ordemServico.orcamento().totalCartao());
+        assertEquals(ENDERECO, ordemServico.enderecoAtendimento());
+    }
+
+    @Test
+    void deveBloquearSocorroSemEnderecoSemPersistir() {
+        OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0056");
+        AgendamentoService service = new AgendamentoService(
+                repositorio, new ClienteRepositoryFake(), new EnviadorEmailOsFake());
+        DadosAgendamento dados = new DadosAgendamento(
+                "Maria Silva", TELEFONE, EMAIL, "Fiat Uno 2015", "Troca de bateria",
+                TipoServico.SOCORRO, FormaPagamento.PIX,
+                new BigDecimal("500.00"), new BigDecimal("520.00"), SEGUNDA_AS_DEZ);
+
+        IllegalArgumentException erro = assertThrows(IllegalArgumentException.class,
+                () -> service.agendar(dados));
+
+        assertTrue(erro.getMessage().contains("endereço"));
+        assertTrue(repositorio.vazio());
     }
 
     @Test
@@ -280,7 +302,8 @@ class AgendamentoServiceTest {
         return new DadosAgendamento(
                 nome, telefone, email, veiculo, "Troca de bateria",
                 tipoServico, FormaPagamento.PIX,
-                new BigDecimal("100.00"), new BigDecimal("110.00"), agendadoPara);
+                new BigDecimal("100.00"), new BigDecimal("110.00"), agendadoPara, false,
+                ENDERECO);
     }
 
     private static OrdemServico ordemAtiva(String id, long clienteId, String veiculo,

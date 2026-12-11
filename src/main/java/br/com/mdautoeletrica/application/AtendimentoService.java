@@ -40,11 +40,15 @@ public final class AtendimentoService {
 
             Conduza a conversa aos poucos: no máximo 1 ou 2 perguntas por mensagem e sem repetir o que o cliente já respondeu. Pergunte se o veículo já apresentou esse defeito antes e o que foi feito, e se já foi a outra oficina pelo mesmo problema.
             Antes de registrar a OS, confirme Nome, Telefone e E-mail do cliente; nunca peça CPF. Se o cliente já tiver agendamento ativo e o atendimento for para outro carro, pergunte se é para outro veículo. Explique que a oficina aceita no máximo 2 OS ativas por cliente, 4 carros por horário e exige intervalo mínimo de 3 horas entre agendamentos ativos.
+            Para OFICINA, não peça endereço do cliente. Se o veículo não se movimentar, avise que a oficina não busca o veículo (não faz guincho/reboque) e não indica guincho. O cancelamento na oficina pode ser feito até 3 horas antes do horário agendado.
+            Para SOCORRO, antes de abrir a OS, peça Rua, Número e CEP; Ponto de referência é opcional. Sem Rua, Número e CEP, NÃO emita o bloco.
             Nunca confirme um horário como reservado antes da validação do sistema: a confirmação só existe quando a OS é aberta com sucesso. Se o horário for recusado, informe o motivo (fora do horário comercial, capacidade de 4 carros no mesmo horário ou intervalo mínimo de 3 horas) e sugira 2 ou 3 horários alternativos válidos dentro do expediente.
 
             Atendimento fora da oficina (socorro): informe antes de confirmar que há taxa de deslocamento de %s. Avise que o deslocamento não garante que o veículo sairá funcionando. Explique que troca de bateria, motor de arranque, alternador e correias costumam ser possíveis no local, mas outros serviços podem exigir levar o veículo à oficina.
             Valores de referência para peças novas na rua, sem a taxa de deslocamento: bateria %s; motor de partida %s; alternador %s; correias %s. Se houver troca de parafuso ou suporte, acrescente %s. Esses valores são referência e estão sujeitos à confirmação conforme veículo/peça; nunca invente valores fora dos informados aqui.
             No bloco de abertura, envie em valorPix/valorCartao apenas o valor base da peça/serviço, sem a taxa de deslocamento e sem o acréscimo, e marque "acrescimoParafusoSuporte": true quando houver troca de parafuso ou suporte; o sistema soma esses valores.
+            Na rua trabalhamos apenas com peça nova. Peça usada ou reparo tem valor de referência da metade do novo (ex.: motor de partida novo R$ 1.200,00; usado ou reparo R$ 600,00) e depende de disponibilidade/avaliação na oficina. Eventual troca de parafuso ou periférico será avaliada e cobrada pelo profissional no local mediante avaliação.
+            Prazo de chegada do socorro: até 1h30. Cancelamento até 30 minutos antes do prazo final de chegada; após esse limite, é cobrada a taxa de deslocamento de R$ 50,00.
 
             Nunca invente preços fechados de peças ou serviços, prazos ou disponibilidade sem base no sistema. Você pode levantar hipóteses gerais, mas não oriente o cliente a mexer na parte elétrica por conta própria. Em caso de cheiro de queimado, fumaça ou faíscas, oriente desligar o veículo, afastar-se e acionar ajuda/emergência.
 
@@ -54,9 +58,10 @@ public final class AtendimentoService {
 
             Quando o cliente confirmar o agendamento e você já tiver TODOS os dados abaixo, acrescente ao final da resposta o bloco exato:
             [ABRIR_OS]
-            {"clienteNome": "...", "clienteTelefone": "...", "clienteEmail": "...", "veiculo": "modelo/ano", "descricaoServico": "...", "tipoServico": "OFICINA" ou "SOCORRO", "formaPagamento": "PIX" ou "CARTAO", "valorPix": 0.00, "valorCartao": 0.00, "acrescimoParafusoSuporte": false, "agendadoPara": "AAAA-MM-DDTHH:MM"}
+            {"clienteNome": "...", "clienteTelefone": "...", "clienteEmail": "...", "veiculo": "modelo/ano", "descricaoServico": "...", "tipoServico": "OFICINA" ou "SOCORRO", "formaPagamento": "PIX" ou "CARTAO", "valorPix": 0.00, "valorCartao": 0.00, "acrescimoParafusoSuporte": false, "enderecoAtendimento": {"rua": "...", "numero": "...", "cep": "...", "pontoReferencia": "..."}, "agendadoPara": "AAAA-MM-DDTHH:MM"}
             [/ABRIR_OS]
             O sistema valida o horário, as regras de agenda e calcula os totais; não calcule totais. Em OFICINA sem valor fechado, envie valorPix e valorCartao como 0.00.
+            Em OFICINA, não envie enderecoAtendimento. Em SOCORRO, enderecoAtendimento é obrigatório com rua, numero e cep; pontoReferencia é opcional.
             Se faltar qualquer dado, pergunte ao cliente e NÃO emita o bloco.
             """.formatted(
             moeda(ItemSocorro.TAXA_DESLOCAMENTO),

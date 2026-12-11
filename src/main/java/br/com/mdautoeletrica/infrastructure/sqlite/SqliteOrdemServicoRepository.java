@@ -1,6 +1,7 @@
 package br.com.mdautoeletrica.infrastructure.sqlite;
 
 import br.com.mdautoeletrica.application.OrdemServicoRepository;
+import br.com.mdautoeletrica.domain.EnderecoAtendimento;
 import br.com.mdautoeletrica.domain.FormaPagamento;
 import br.com.mdautoeletrica.domain.Orcamento;
 import br.com.mdautoeletrica.domain.OrdemServico;
@@ -39,6 +40,10 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
                 valor_cartao TEXT NOT NULL,
                 taxa_socorro TEXT NOT NULL,
                 acrescimo_parafuso_suporte INTEGER NOT NULL DEFAULT 0,
+                endereco_rua TEXT,
+                endereco_numero TEXT,
+                endereco_cep TEXT,
+                endereco_ponto_referencia TEXT,
                 agendado_para TEXT NOT NULL,
                 status TEXT NOT NULL
             )
@@ -47,7 +52,8 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
     private static final String CAMPOS = """
             id, cliente_id, cliente_nome, cliente_contato, veiculo, descricao_servico,
             tipo_servico, forma_pagamento, valor_pix, valor_cartao, taxa_socorro,
-            acrescimo_parafuso_suporte, agendado_para, status
+            acrescimo_parafuso_suporte, endereco_rua, endereco_numero, endereco_cep,
+            endereco_ponto_referencia, agendado_para, status
             """;
 
     private static final String FILTRO_ATIVAS = "status IN ('ABERTA', 'EM_ANDAMENTO')";
@@ -100,6 +106,32 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
                             """)
                     .update();
         }
+        adicionarColunaEndereco(colunas, "endereco_rua");
+        adicionarColunaEndereco(colunas, "endereco_numero");
+        adicionarColunaEndereco(colunas, "endereco_cep");
+        adicionarColunaEndereco(colunas, "endereco_ponto_referencia");
+        preencherEnderecoLegadoDeSocorro();
+    }
+
+    private void adicionarColunaEndereco(List<String> colunas, String coluna) {
+        if (!colunas.contains(coluna)) {
+            jdbcClient.sql("ALTER TABLE ordens_servico ADD COLUMN " + coluna + " TEXT").update();
+        }
+    }
+
+    /**
+     * Bancos anteriores a este passo não tinham endereço. Para que as OS de
+     * socorro já gravadas continuem legíveis, preenche um marcador legível.
+     */
+    private void preencherEnderecoLegadoDeSocorro() {
+        jdbcClient.sql("""
+                        UPDATE ordens_servico
+                        SET endereco_rua = 'não informado',
+                            endereco_numero = 's/n',
+                            endereco_cep = 'não informado'
+                        WHERE tipo_servico = 'SOCORRO' AND endereco_rua IS NULL
+                        """)
+                .update();
     }
 
     private void criarIndiceAgenda() {
@@ -110,17 +142,20 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
     public void salvar(OrdemServico ordemServico) {
         Objects.requireNonNull(ordemServico, "ordemServico não pode ser nula");
 
+        EnderecoAtendimento endereco = ordemServico.enderecoAtendimento();
         jdbcClient.sql("""
                         INSERT INTO ordens_servico (
                             id, cliente_id, cliente_nome, cliente_contato, veiculo,
                             descricao_servico, tipo_servico, forma_pagamento, valor_pix,
                             valor_cartao, taxa_socorro, acrescimo_parafuso_suporte,
-                            agendado_para, status)
+                            endereco_rua, endereco_numero, endereco_cep,
+                            endereco_ponto_referencia, agendado_para, status)
                         VALUES (
                             :id, :clienteId, :clienteNome, :clienteContato, :veiculo,
                             :descricaoServico, :tipoServico, :formaPagamento, :valorPix,
                             :valorCartao, :taxaSocorro, :acrescimoParafusoSuporte,
-                            :agendadoPara, :status)
+                            :enderecoRua, :enderecoNumero, :enderecoCep,
+                            :enderecoPontoReferencia, :agendadoPara, :status)
                         ON CONFLICT(id) DO UPDATE SET
                             cliente_id = excluded.cliente_id,
                             cliente_nome = excluded.cliente_nome,
@@ -133,6 +168,10 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
                             valor_cartao = excluded.valor_cartao,
                             taxa_socorro = excluded.taxa_socorro,
                             acrescimo_parafuso_suporte = excluded.acrescimo_parafuso_suporte,
+                            endereco_rua = excluded.endereco_rua,
+                            endereco_numero = excluded.endereco_numero,
+                            endereco_cep = excluded.endereco_cep,
+                            endereco_ponto_referencia = excluded.endereco_ponto_referencia,
                             agendado_para = excluded.agendado_para,
                             status = excluded.status
                         """)
@@ -149,6 +188,11 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
                 .param("taxaSocorro", ordemServico.orcamento().taxaSocorro().toPlainString())
                 .param("acrescimoParafusoSuporte",
                         ordemServico.orcamento().acrescimoParafusoSuporte() ? 1 : 0)
+                .param("enderecoRua", endereco == null ? null : endereco.rua())
+                .param("enderecoNumero", endereco == null ? null : endereco.numero())
+                .param("enderecoCep", endereco == null ? null : endereco.cep())
+                .param("enderecoPontoReferencia",
+                        endereco == null ? null : endereco.pontoReferencia())
                 .param("agendadoPara", ordemServico.agendadoPara().toString())
                 .param("status", ordemServico.status().name())
                 .update();
@@ -218,6 +262,19 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
                 FormaPagamento.valueOf(rs.getString("forma_pagamento")),
                 orcamento,
                 LocalDateTime.parse(rs.getString("agendado_para")),
-                StatusOrdemServico.valueOf(rs.getString("status")));
+                StatusOrdemServico.valueOf(rs.getString("status")),
+                mapearEndereco(rs));
+    }
+
+    private EnderecoAtendimento mapearEndereco(ResultSet rs) throws SQLException {
+        String rua = rs.getString("endereco_rua");
+        if (rua == null || rua.isBlank()) {
+            return null;
+        }
+        return new EnderecoAtendimento(
+                rua,
+                rs.getString("endereco_numero"),
+                rs.getString("endereco_cep"),
+                rs.getString("endereco_ponto_referencia"));
     }
 }

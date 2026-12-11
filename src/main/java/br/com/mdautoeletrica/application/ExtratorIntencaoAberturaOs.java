@@ -1,5 +1,6 @@
 package br.com.mdautoeletrica.application;
 
+import br.com.mdautoeletrica.domain.EnderecoAtendimento;
 import br.com.mdautoeletrica.domain.FormaPagamento;
 import br.com.mdautoeletrica.domain.TipoServico;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -79,7 +80,8 @@ public final class ExtratorIntencaoAberturaOs {
                     decimalObrigatorio(node, "valorPix"),
                     decimalObrigatorio(node, "valorCartao"),
                     dataHoraObrigatoria(node, "agendadoPara"),
-                    booleanoOpcional(node, "acrescimoParafusoSuporte"));
+                    booleanoOpcional(node, "acrescimoParafusoSuporte"),
+                    enderecoOpcional(node, "enderecoAtendimento"));
         } catch (JsonProcessingException e) {
             throw new IllegalArgumentException("dados de agendamento inválidos: JSON malformado", e);
         }
@@ -118,6 +120,32 @@ public final class ExtratorIntencaoAberturaOs {
             }
         }
         throw new IllegalArgumentException("campo '" + campo + "' inválido");
+    }
+
+    private static EnderecoAtendimento enderecoOpcional(JsonNode node, String campo) {
+        JsonNode valor = node.get(campo);
+        if (valor == null || valor.isNull()) {
+            return null;
+        }
+        if (!valor.isObject()) {
+            throw new IllegalArgumentException("campo '" + campo + "' deve ser um objeto");
+        }
+        return new EnderecoAtendimento(
+                textoObrigatorio(valor, "rua"),
+                textoObrigatorio(valor, "numero"),
+                textoObrigatorio(valor, "cep"),
+                textoOpcional(valor, "pontoReferencia"));
+    }
+
+    private static String textoOpcional(JsonNode node, String campo) {
+        JsonNode valor = node.get(campo);
+        if (valor == null || valor.isNull()) {
+            return null;
+        }
+        if (!valor.isTextual()) {
+            throw new IllegalArgumentException("campo '" + campo + "' deve ser texto");
+        }
+        return valor.asText().strip();
     }
 
     private static boolean booleanoOpcional(JsonNode node, String campo) {

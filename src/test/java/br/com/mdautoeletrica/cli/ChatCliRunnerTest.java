@@ -11,6 +11,7 @@ import br.com.mdautoeletrica.application.ConsultaBaseConhecimentoService;
 import br.com.mdautoeletrica.application.ConsultaOrdensServicoService;
 import br.com.mdautoeletrica.application.SessaoAtendimento;
 import br.com.mdautoeletrica.domain.DocumentoConhecimento;
+import br.com.mdautoeletrica.domain.EnderecoAtendimento;
 import br.com.mdautoeletrica.domain.FormaPagamento;
 import br.com.mdautoeletrica.domain.Orcamento;
 import br.com.mdautoeletrica.domain.OrdemServico;
@@ -68,6 +69,19 @@ class ChatCliRunnerTest {
         assertTrue(texto.contains("Fiat Uno 2015"));
         assertTrue(texto.contains("Pix R$ 100,00"));
         assertTrue(llm.chamadas().isEmpty());
+    }
+
+    @Test
+    void deveExibirEnderecoDeSocorroNoComandoOs() {
+        OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0002");
+        repositorio.salvar(novaOrdemServicoSocorro());
+        LlmClientFake llm = new LlmClientFake("não deveria responder");
+        Saida saida = new Saida();
+
+        executar(fluxo(llm, repositorio), "/os\nsair\n", saida);
+
+        assertTrue(saida.conteudo().contains(
+                "Endereço: Rua das Flores, 123 - CEP 12345-678"));
     }
 
     @Test
@@ -228,6 +242,16 @@ class ChatCliRunnerTest {
                 "Fiat Uno 2015", "Troca de bateria",
                 TipoServico.OFICINA, FormaPagamento.PIX, orcamento,
                 LocalDateTime.of(2026, 12, 14, 10, 0), StatusOrdemServico.ABERTA);
+    }
+
+    private static OrdemServico novaOrdemServicoSocorro() {
+        Orcamento orcamento = Orcamento.para(
+                new BigDecimal("500.00"), new BigDecimal("520.00"), TipoServico.SOCORRO);
+        return new OrdemServico("OS-0004", 1, "João Souza", "11 98888-7777",
+                "Gol 2018", "Pane seca", TipoServico.SOCORRO, FormaPagamento.PIX,
+                orcamento, LocalDateTime.of(2026, 12, 14, 10, 0),
+                StatusOrdemServico.ABERTA,
+                new EnderecoAtendimento("Rua das Flores", "123", "12345-678", null));
     }
 
     private record Fluxo(ChatCliRunner runner, SessaoAtendimento sessao) {

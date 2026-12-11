@@ -20,7 +20,17 @@ public record OrdemServico(
         FormaPagamento formaPagamento,
         Orcamento orcamento,
         LocalDateTime agendadoPara,
-        StatusOrdemServico status) {
+        StatusOrdemServico status,
+        EnderecoAtendimento enderecoAtendimento) {
+
+    /** Mantém compatibilidade para OS sem endereço (atendimentos de oficina). */
+    public OrdemServico(String id, long clienteId, String clienteNome, String clienteContato,
+                        String veiculo, String descricaoServico, TipoServico tipoServico,
+                        FormaPagamento formaPagamento, Orcamento orcamento,
+                        LocalDateTime agendadoPara, StatusOrdemServico status) {
+        this(id, clienteId, clienteNome, clienteContato, veiculo, descricaoServico,
+                tipoServico, formaPagamento, orcamento, agendadoPara, status, null);
+    }
 
     public OrdemServico {
         id = exigirTexto(id, "id");
@@ -36,6 +46,15 @@ public record OrdemServico(
         orcamento = Objects.requireNonNull(orcamento, "orcamento não pode ser nulo");
         Objects.requireNonNull(agendadoPara, "agendadoPara não pode ser nulo");
         status = Objects.requireNonNull(status, "status não pode ser nulo");
+
+        if (tipoServico.cobraTaxaSocorro()) {
+            if (enderecoAtendimento == null) {
+                throw new IllegalArgumentException(
+                        "endereço de atendimento é obrigatório para socorro (rua, número e CEP)");
+            }
+        } else {
+            enderecoAtendimento = null;
+        }
 
         if (!HorarioComercial.estaAberto(agendadoPara)) {
             throw new IllegalArgumentException(
@@ -53,6 +72,10 @@ public record OrdemServico(
             throw new IllegalArgumentException(
                     "acréscimo de parafuso/suporte só se aplica a atendimentos de socorro");
         }
+    }
+
+    public boolean temEnderecoAtendimento() {
+        return enderecoAtendimento != null;
     }
 
     private static String exigirTexto(String valor, String campo) {

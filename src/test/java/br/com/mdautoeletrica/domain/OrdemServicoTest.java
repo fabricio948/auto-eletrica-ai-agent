@@ -2,7 +2,9 @@ package br.com.mdautoeletrica.domain;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -13,6 +15,8 @@ class OrdemServicoTest {
     private static final LocalDateTime SEGUNDA_AS_DEZ = LocalDateTime.of(2026, 12, 7, 10, 0);
     private static final BigDecimal VALOR_PIX = new BigDecimal("100.00");
     private static final BigDecimal VALOR_CARTAO = new BigDecimal("110.00");
+    private static final EnderecoAtendimento ENDERECO = new EnderecoAtendimento(
+            "Rua das Flores", "123", "12345-678", "Perto da praça");
 
     @Test
     void deveCriarOrdemServicoValida() {
@@ -108,6 +112,26 @@ class OrdemServicoTest {
     }
 
     @Test
+    void deveExigirEnderecoNoSocorro() {
+        Orcamento orcamento = Orcamento.para(VALOR_PIX, VALOR_CARTAO, TipoServico.SOCORRO);
+
+        IllegalArgumentException erro = assertThrows(IllegalArgumentException.class,
+                () -> new OrdemServico(
+                        "OS-0001", 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
+                        "Troca de bateria", TipoServico.SOCORRO, FormaPagamento.PIX,
+                        orcamento, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA));
+
+        assertTrue(erro.getMessage().contains("endereço"));
+    }
+
+    @Test
+    void deveIgnorarEnderecoNoAtendimentoDeOficina() {
+        OrdemServico ordemServico = novaOrdemServico(TipoServico.OFICINA, SEGUNDA_AS_DEZ);
+
+        assertNull(ordemServico.enderecoAtendimento());
+    }
+
+    @Test
     void deveRecusarAcrescimoDeParafusoSuporteForaDoSocorro() {
         Orcamento comAcrescimo = Orcamento.para(
                 VALOR_PIX, VALOR_CARTAO, TipoServico.OFICINA, true);
@@ -126,7 +150,8 @@ class OrdemServicoTest {
         OrdemServico ordemServico = new OrdemServico(
                 "OS-0001", 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
                 "Troca de bateria", TipoServico.SOCORRO,
-                FormaPagamento.PIX, comAcrescimo, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA);
+                FormaPagamento.PIX, comAcrescimo, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA,
+                ENDERECO);
 
         assertEquals(true, ordemServico.orcamento().acrescimoParafusoSuporte());
         assertValor("120.00", ordemServico.orcamento().valorAcrescimoParafusoSuporte());
@@ -145,14 +170,15 @@ class OrdemServicoTest {
                 () -> assertThrows(IllegalArgumentException.class, () -> new OrdemServico(
                         "OS-0001", 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
                         "Pane seca", TipoServico.SOCORRO,
-                        FormaPagamento.PIX, semTaxa, SEGUNDA_AS_DEZ, StatusOrdemServico.ABERTA)));
+                        FormaPagamento.PIX, semTaxa, SEGUNDA_AS_DEZ,
+                        StatusOrdemServico.ABERTA, ENDERECO)));
     }
 
     private static OrdemServico novaOrdemServico(TipoServico tipoServico, LocalDateTime agendadoPara) {
         Orcamento orcamento = Orcamento.para(VALOR_PIX, VALOR_CARTAO, tipoServico);
         return new OrdemServico("OS-0001", 1, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
                 "Troca de bateria - Fiat Uno", tipoServico, FormaPagamento.PIX,
-                orcamento, agendadoPara, StatusOrdemServico.ABERTA);
+                orcamento, agendadoPara, StatusOrdemServico.ABERTA, ENDERECO);
     }
 
     private static void assertValor(String esperado, BigDecimal atual) {

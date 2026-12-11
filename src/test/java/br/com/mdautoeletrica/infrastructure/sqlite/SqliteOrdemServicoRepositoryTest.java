@@ -3,6 +3,7 @@ package br.com.mdautoeletrica.infrastructure.sqlite;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import br.com.mdautoeletrica.domain.EnderecoAtendimento;
 import br.com.mdautoeletrica.domain.FormaPagamento;
 import br.com.mdautoeletrica.domain.Orcamento;
 import br.com.mdautoeletrica.domain.OrdemServico;
@@ -22,6 +23,8 @@ class SqliteOrdemServicoRepositoryTest {
 
     private static final LocalDateTime SEGUNDA_AS_NOVE_E_MEIA = LocalDateTime.of(2026, 12, 7, 9, 30);
     private static final LocalDateTime SEGUNDA_AS_QUATORZE = LocalDateTime.of(2026, 12, 7, 14, 0);
+    private static final EnderecoAtendimento ENDERECO = new EnderecoAtendimento(
+            "Rua das Flores", "123", "12345-678", "Perto da praça");
 
     @TempDir
     Path diretorioTemporario;
@@ -57,6 +60,7 @@ class SqliteOrdemServicoRepositoryTest {
         assertEquals(original.formaPagamento(), encontrada.formaPagamento());
         assertEquals(original.agendadoPara(), encontrada.agendadoPara());
         assertEquals(original.status(), encontrada.status());
+        assertEquals(ENDERECO, encontrada.enderecoAtendimento());
         assertValor("100.00", encontrada.orcamento().valorPix());
         assertValor("110.00", encontrada.orcamento().valorCartao());
         assertValor("50.00", encontrada.orcamento().taxaSocorro());
@@ -70,7 +74,7 @@ class SqliteOrdemServicoRepositoryTest {
         OrdemServico original = new OrdemServico(
                 "OS-0001", 7, "Maria Silva", "11 99999-0000", "Fiat Uno 2015",
                 "Troca de bateria", TipoServico.SOCORRO, FormaPagamento.PIX,
-                orcamento, SEGUNDA_AS_NOVE_E_MEIA, StatusOrdemServico.ABERTA);
+                orcamento, SEGUNDA_AS_NOVE_E_MEIA, StatusOrdemServico.ABERTA, ENDERECO);
 
         repositorio.salvar(original);
         OrdemServico encontrada = repositorio.buscarPorId("OS-0001").orElseThrow();
@@ -216,6 +220,45 @@ class SqliteOrdemServicoRepositoryTest {
         assertEquals("não informado", encontrada.veiculo());
     }
 
+    @Test
+    void devePreencherEnderecoLegadoDeSocorroNaMigracao() {
+        DriverManagerDataSource dataSource = new DriverManagerDataSource();
+        dataSource.setDriverClassName("org.sqlite.JDBC");
+        dataSource.setUrl("jdbc:sqlite:" + diretorioTemporario.resolve("legado-socorro.db"));
+        JdbcClient legado = JdbcClient.create(dataSource);
+        legado.sql("""
+                        CREATE TABLE ordens_servico (
+                            id TEXT PRIMARY KEY,
+                            cliente_nome TEXT NOT NULL,
+                            cliente_contato TEXT NOT NULL,
+                            descricao_servico TEXT NOT NULL,
+                            tipo_servico TEXT NOT NULL,
+                            forma_pagamento TEXT NOT NULL,
+                            valor_pix TEXT NOT NULL,
+                            valor_cartao TEXT NOT NULL,
+                            taxa_socorro TEXT NOT NULL,
+                            agendado_para TEXT NOT NULL,
+                            status TEXT NOT NULL
+                        )
+                        """)
+                .update();
+        legado.sql("""
+                        INSERT INTO ordens_servico VALUES (
+                            'OS-0001', 'Maria Silva', '11 99999-0000', 'Pane seca',
+                            'SOCORRO', 'PIX', '100.00', '110.00', '50.00',
+                            '2026-12-07T09:30', 'ABERTA')
+                        """)
+                .update();
+
+        SqliteOrdemServicoRepository migrado = new SqliteOrdemServicoRepository(legado);
+        EnderecoAtendimento endereco = migrado.buscarPorId("OS-0001").orElseThrow()
+                .enderecoAtendimento();
+
+        assertEquals("não informado", endereco.rua());
+        assertEquals("s/n", endereco.numero());
+        assertEquals("não informado", endereco.cep());
+    }
+
     private static OrdemServico novaOrdemServico(String id, long clienteId, String veiculo,
                                                  LocalDateTime agendadoPara,
                                                  StatusOrdemServico status) {
@@ -223,7 +266,7 @@ class SqliteOrdemServicoRepositoryTest {
                 new BigDecimal("100.00"), new BigDecimal("110.00"), TipoServico.SOCORRO);
         return new OrdemServico(id, clienteId, "Maria Silva", "11 99999-0000", veiculo,
                 "Pane seca - " + veiculo, TipoServico.SOCORRO, FormaPagamento.CARTAO, orcamento,
-                agendadoPara, status);
+                agendadoPara, status, ENDERECO);
     }
 
     private static void assertValor(String esperado, BigDecimal atual) {
