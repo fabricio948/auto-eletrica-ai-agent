@@ -23,8 +23,13 @@ import java.util.regex.Pattern;
  */
 public final class ExtratorIntencaoAberturaOs {
 
+    /**
+     * Aceita caracteres extras (aspas/espaços) antes do {@code ]} de fechamento,
+     * como em {@code [/ABRIR_OS"]}, sem exigir que o LLM acerte o delimitador
+     * exato.
+     */
     private static final Pattern BLOCO = Pattern.compile(
-            "\\[ABRIR_OS\\](.*?)\\[/ABRIR_OS\\]", Pattern.DOTALL);
+            "\\[ABRIR_OS\\](.*?)\\[/ABRIR_OS[\"'\\s]*\\]", Pattern.DOTALL);
 
     private final ObjectMapper objectMapper;
 

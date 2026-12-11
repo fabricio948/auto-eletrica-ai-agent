@@ -112,6 +112,26 @@ O arquivo `.env` **nunca deve ser versionado** — use o `.env.example` como ref
 
 > No Dev Container, abra o projeto e use **Reopen in Container**. O `docker-compose.yml` monta o workspace e a pasta `data/`.
 
+### Envio de e-mail (SMTP)
+
+O envio da confirmação da OS é opcional. Com `EMAIL_OS_HABILITADO=false` (padrão) ou configuração incompleta (host/remetente vazios), a OS é criada normalmente e o log registra `Confirmação por e-mail desabilitada`. Se o SMTP falhar, a OS também permanece criada e a falha é registrada em log.
+
+**Gmail (apenas para testes):**
+
+1. Ative a verificação em duas etapas na conta.
+2. Gere uma senha de app em `myaccount.google.com/apppasswords`.
+3. Use `EMAIL_OS_HOST=smtp.gmail.com`, `EMAIL_OS_PORTA=587`, `EMAIL_OS_STARTTLS=true`, `EMAIL_OS_USUARIO`/`EMAIL_OS_REMETENTE` iguais ao Gmail e `EMAIL_OS_SENHA` com os 16 caracteres da senha de app, sem espaços.
+
+> A senha normal da conta não funciona no SMTP (`535-5.7.8 Username and Password not accepted`). Contas Gmail têm limite diário de envio (~500/dia) e não são indicadas para produção — nesse caso use um provedor transacional (SES, SendGrid, Mailgun, Resend etc.) ou Workspace com domínio próprio, ajustando apenas as variáveis `EMAIL_OS_*`.
+
+**Mailpit (sandbox local, sem enviar e-mail real):**
+
+```bash
+docker run -d --name mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit
+```
+
+Configure `EMAIL_OS_HOST=localhost`, `EMAIL_OS_PORTA=1025`, `EMAIL_OS_STARTTLS=false`, usuário/senha vazios e um remetente qualquer; as mensagens aparecem em `http://localhost:8025`.
+
 ---
 
 ## Como testar e executar
@@ -130,6 +150,21 @@ Para carregar o `.env` no shell antes de rodar localmente:
 set -a; source .env; set +a
 mvn spring-boot:run
 ```
+
+### Reiniciar do zero (banco e chat)
+
+Pare a aplicação (`sair`, `Ctrl+C` ou `Ctrl+D`) e execute:
+
+```bash
+# Apaga o banco SQLite e os arquivos auxiliares do WAL
+rm -f data/md_auto_eletrica.db data/md_auto_eletrica.db-shm data/md_auto_eletrica.db-wal
+
+# Recarrega as variáveis e sobe a aplicação novamente
+set -a; source .env; set +a
+mvn spring-boot:run
+```
+
+O chat sempre começa vazio (o histórico fica apenas em memória). Apagar o banco também zera as OS e força o seed da base de conhecimento na próxima execução. Se você customizou `SQLITE_DB_PATH`, use o caminho correspondente no `rm`.
 
 ### Comandos do CLI
 
