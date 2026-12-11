@@ -18,6 +18,7 @@ import br.com.mdautoeletrica.domain.StatusOrdemServico;
 import br.com.mdautoeletrica.domain.TipoServico;
 import br.com.mdautoeletrica.testutil.BaseConhecimentoRepositoryFake;
 import br.com.mdautoeletrica.testutil.ClienteRepositoryFake;
+import br.com.mdautoeletrica.testutil.EnviadorEmailOsFake;
 import br.com.mdautoeletrica.testutil.LlmClientFake;
 import br.com.mdautoeletrica.testutil.OrdemServicoRepositoryFake;
 import java.io.BufferedReader;
@@ -178,7 +179,8 @@ class ChatCliRunnerTest {
         AtendimentoService atendimento = new AtendimentoService(
                 new LlmClientFake("ok"),
                 new AgendamentoService(
-                        new OrdemServicoRepositoryFake("OS-0001"), new ClienteRepositoryFake()),
+                        new OrdemServicoRepositoryFake("OS-0001"), new ClienteRepositoryFake(),
+                        EnviadorEmailOsFake.desabilitado()),
                 baseConhecimento,
                 CLOCK);
         ConsultaOrdensServicoService consulta = new ConsultaOrdensServicoService(
@@ -201,7 +203,8 @@ class ChatCliRunnerTest {
     private static Fluxo fluxo(LlmClientFake llm, OrdemServicoRepositoryFake repositorio,
                                BaseConhecimentoRepositoryFake baseConhecimento) {
         AtendimentoService atendimento = new AtendimentoService(
-                llm, new AgendamentoService(repositorio, new ClienteRepositoryFake()),
+                llm, new AgendamentoService(repositorio, new ClienteRepositoryFake(),
+                        EnviadorEmailOsFake.desabilitado()),
                 baseConhecimento, CLOCK);
         ConsultaOrdensServicoService consulta = new ConsultaOrdensServicoService(repositorio);
         ConsultaBaseConhecimentoService consultaBase =

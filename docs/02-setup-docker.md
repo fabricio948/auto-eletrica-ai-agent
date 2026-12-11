@@ -14,6 +14,7 @@ cp .env.example .env
 
 - `GROQ_API_KEY` é obrigatória.
 - `SQLITE_DB_PATH` define o banco (padrão: `./data/md_auto_eletrica.db`).
+- `EMAIL_OS_*` configura o envio da confirmação de OS (`EMAIL_OS_HABILITADO`, `EMAIL_OS_HOST`, `EMAIL_OS_PORTA`, `EMAIL_OS_USUARIO`, `EMAIL_OS_SENHA`, `EMAIL_OS_REMETENTE`, `EMAIL_OS_STARTTLS`). Com `EMAIL_OS_HABILITADO=false` (padrão) ou configuração incompleta, a OS é criada normalmente e apenas o agendamento fica registrado.
 - Nunca versione o arquivo `.env`; use `.env.example` como referência.
 
 ## Comandos Úteis no DevContainer

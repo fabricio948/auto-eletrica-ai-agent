@@ -11,6 +11,7 @@
 2. **Código Java (`domain`)**: verificação real de horário comercial (seg–sex `08:00–12:00` e `13:30–18:00`, fechado no almoço e após as 18:00), validação da Ordem de Serviço, cálculo de totais com `BigDecimal` e taxa de deslocamento/socorro de **R$ 50,00** apenas para `TipoServico.SOCORRO`.
 3. **Protocolo determinístico de OS (`application`)**: o LLM emite o bloco `[ABRIR_OS]` com JSON; `ExtratorIntencaoAberturaOs` faz o parsing, o domínio valida e o sistema calcula os totais. O modelo nunca calcula valores nem inventa preços, prazos ou disponibilidade.
 4. **SQLite (`infrastructure`)**: Ordens de Serviço e base de conhecimento RAG com FTS5. O seed de conhecimento é idempotente (só popula com a base vazia) e a consulta do cliente é sanitizada antes do `MATCH`.
+5. **Confirmação por e-mail (`application`/`infrastructure`)**: após persistir a OS, o caso de uso aciona a porta `EnviadorEmailOs` quando o envio está habilitado e configurado. A falha no envio é registrada em log e nunca desfaz nem impede a OS. O prompt informa ao modelo se a confirmação por e-mail está ativa, para não prometer envio inexistente.
 
 ## Pagamento
 

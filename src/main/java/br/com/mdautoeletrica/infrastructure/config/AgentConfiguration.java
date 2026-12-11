@@ -6,16 +6,21 @@ import br.com.mdautoeletrica.application.BaseConhecimentoRepository;
 import br.com.mdautoeletrica.application.ClienteRepository;
 import br.com.mdautoeletrica.application.ConsultaBaseConhecimentoService;
 import br.com.mdautoeletrica.application.ConsultaOrdensServicoService;
+import br.com.mdautoeletrica.application.EnviadorEmailOs;
 import br.com.mdautoeletrica.application.LlmClient;
 import br.com.mdautoeletrica.application.OrdemServicoRepository;
+import br.com.mdautoeletrica.infrastructure.email.EnviadorEmailOsSmtp;
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.ZoneId;
+import java.util.Properties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.web.client.RestClient;
 
 /**
@@ -60,8 +65,26 @@ public class AgentConfiguration {
 
     @Bean
     AgendamentoService agendamentoService(OrdemServicoRepository repositorio,
-                                          ClienteRepository clientes) {
-        return new AgendamentoService(repositorio, clientes);
+                                          ClienteRepository clientes,
+                                          EnviadorEmailOs enviadorEmail) {
+        return new AgendamentoService(repositorio, clientes, enviadorEmail);
+    }
+
+    @Bean
+    EnviadorEmailOs enviadorEmailOs(EmailOsProperties properties) {
+        JavaMailSenderImpl mailSender = new JavaMailSenderImpl();
+        mailSender.setHost(properties.host());
+        mailSender.setPort(properties.porta());
+        if (!properties.usuario().isBlank()) {
+            mailSender.setUsername(properties.usuario());
+            mailSender.setPassword(properties.senha());
+        }
+        mailSender.setDefaultEncoding(StandardCharsets.UTF_8.name());
+        Properties javaMail = mailSender.getJavaMailProperties();
+        javaMail.put("mail.smtp.auth", String.valueOf(!properties.usuario().isBlank()));
+        javaMail.put("mail.smtp.starttls.enable", String.valueOf(properties.starttls()));
+
+        return new EnviadorEmailOsSmtp(properties, mailSender);
     }
 
     @Bean

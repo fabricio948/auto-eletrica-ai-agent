@@ -2,11 +2,13 @@ package br.com.mdautoeletrica.application;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import br.com.mdautoeletrica.testutil.BaseConhecimentoRepositoryFake;
 import br.com.mdautoeletrica.testutil.ClienteRepositoryFake;
+import br.com.mdautoeletrica.testutil.EnviadorEmailOsFake;
 import br.com.mdautoeletrica.testutil.LlmClientFake;
 import br.com.mdautoeletrica.testutil.OrdemServicoRepositoryFake;
 import java.time.Clock;
@@ -162,7 +164,8 @@ class AtendimentoServiceTest {
     void deveRecusarDependenciasNulas() {
         LlmClient llm = new LlmClientFake("ok");
         AgendamentoService agendamento = new AgendamentoService(
-                new OrdemServicoRepositoryFake("OS-0001"), new ClienteRepositoryFake());
+                new OrdemServicoRepositoryFake("OS-0001"), new ClienteRepositoryFake(),
+                EnviadorEmailOsFake.desabilitado());
         BaseConhecimentoRepository baseConhecimento = new BaseConhecimentoRepositoryFake();
 
         assertAll(
@@ -179,10 +182,26 @@ class AtendimentoServiceTest {
                         () -> new AtendimentoService(llm, agendamento, baseConhecimento, null)));
     }
 
+    @Test
+    void deveInformarConfirmacaoPorEmailNoPromptQuandoEnvioAtivo() {
+        AgendamentoService agendamento = new AgendamentoService(
+                new OrdemServicoRepositoryFake("OS-0001"), new ClienteRepositoryFake(),
+                EnviadorEmailOsFake.ativo());
+        AtendimentoService service = new AtendimentoService(
+                new LlmClientFake("ok"), agendamento, new BaseConhecimentoRepositoryFake(),
+                clockEm("2026-12-14T13:00:00Z"));
+
+        String prompt = service.promptSistema(LocalDateTime.of(2026, 12, 14, 10, 0));
+
+        assertTrue(prompt.contains("e-mail de confirmação"));
+        assertFalse(prompt.contains("ainda não está ativo"));
+    }
+
     private static AtendimentoService service(LlmClient llm, Clock clock) {
         return new AtendimentoService(
                 llm, new AgendamentoService(
-                        new OrdemServicoRepositoryFake("OS-0001"), new ClienteRepositoryFake()),
+                        new OrdemServicoRepositoryFake("OS-0001"), new ClienteRepositoryFake(),
+                        EnviadorEmailOsFake.desabilitado()),
                 new BaseConhecimentoRepositoryFake(), clock);
     }
 

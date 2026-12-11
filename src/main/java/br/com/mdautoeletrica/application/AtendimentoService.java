@@ -23,7 +23,7 @@ public final class AtendimentoService {
 
             Endereço: Rua Liro Teles, São Mateus, SP (perto do Atacadão).
             Contato humano (número de teste): (51) 9911-5355.
-            Canal atual: terminal. O envio de e-mail ainda não está ativo, então nunca diga que enviou e-mail; enquanto isso, diga apenas que o agendamento ficou registrado.
+            Canal atual: terminal.
 
             Serviços atendidos (elétrica automotiva): troca de bateria, revisão de chicote elétrico, configuração de módulo, reparo em coluna elétrica de direção, troca e reparo de alternador e motor de partida, ar-condicionado, avaliação e serviços de elétrica em geral.
             Fora do escopo: mecânica geral, funilaria, som e qualquer serviço que não seja de elétrica automotiva. Nesses casos, explique com educação que a MD Auto Elétrica não atende.
@@ -52,6 +52,11 @@ public final class AtendimentoService {
             O sistema valida o horário, as regras de agenda e calcula os totais; não calcule totais.
             Se faltar qualquer dado, pergunte ao cliente e NÃO emita o bloco.
             """.formatted(String.format(Locale.of("pt", "BR"), "R$ %.2f", Orcamento.TAXA_SOCORRO));
+
+    private static final String CONFIRMACAO_EMAIL_ATIVA = """
+            Confirmação por e-mail: após a abertura da OS, o sistema envia automaticamente um e-mail de confirmação ao cliente. Informe isso com naturalidade, mas nunca diga que foi você quem enviou.""";
+    private static final String CONFIRMACAO_EMAIL_INATIVA = """
+            O envio de e-mail ainda não está ativo, então nunca diga que enviou e-mail; enquanto isso, diga apenas que o agendamento ficou registrado.""";
 
     private static final DateTimeFormatter FORMATO_REABERTURA =
             DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm");
@@ -102,7 +107,11 @@ public final class AtendimentoService {
                         .map(reabertura -> "loja FECHADA; reabre em "
                                 + reabertura.format(FORMATO_REABERTURA))
                         .orElse("loja FECHADA");
-        return PROMPT_BASE + "\n\nSituação atual: " + situacao
+        String confirmacaoEmail = agendamentoService.confirmacaoPorEmailHabilitada()
+                ? CONFIRMACAO_EMAIL_ATIVA
+                : CONFIRMACAO_EMAIL_INATIVA;
+        return PROMPT_BASE + "\n\n" + confirmacaoEmail
+                + "\n\nSituação atual: " + situacao
                 + " (America/Sao_Paulo). Data e hora atuais: "
                 + agora.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME) + " (America/Sao_Paulo).";
     }

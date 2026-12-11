@@ -9,7 +9,7 @@ cli  ->  application  ->  domain  <-  infrastructure
 - **`cli`**: canal de entrada e saída no terminal. Contém o `ChatCliRunner`, que implementa `CommandLineRunner` e expõe os comandos `/os`, `/rag <termo>` e `sair`/`exit`.
 - **`application`**: casos de uso e portas. Orquestra atendimento, agendamento, consultas e RAG, sem depender de Spring ou de um provedor de LLM específico.
 - **`domain`**: regras puras de negócio em Java 25, sem framework ou JDBC. Valida horário comercial, orçamento, taxa de socorro e integridade da Ordem de Serviço.
-- **`infrastructure`**: adaptadores técnicos — Groq via `RestClient`, persistência SQLite (OS e base de conhecimento FTS5), seed inicial e configuração Spring.
+- **`infrastructure`**: adaptadores técnicos — Groq via `RestClient`, envio SMTP via `JavaMailSender`, persistência SQLite (OS e base de conhecimento FTS5), seed inicial e configuração Spring.
 
 ## Principais tipos
 
@@ -17,9 +17,9 @@ cli  ->  application  ->  domain  <-  infrastructure
 |---|---|
 | `cli` | `ChatCliRunner` |
 | `application` | `AtendimentoService`, `SessaoAtendimento`, `AgendamentoService`, `ConsultaOrdensServicoService`, `ConsultaBaseConhecimentoService`, `ExtratorIntencaoAberturaOs` |
-| `application` (portas) | `LlmClient`, `OrdemServicoRepository`, `BaseConhecimentoRepository` |
+| `application` (portas) | `LlmClient`, `OrdemServicoRepository`, `BaseConhecimentoRepository`, `EnviadorEmailOs` |
 | `domain` | `HorarioComercial`, `Orcamento`, `OrdemServico`, `TipoServico`, `FormaPagamento`, `StatusOrdemServico`, `DocumentoConhecimento` |
-| `infrastructure` | `GroqLlmClient`, `GroqProperties`, `AgentConfiguration`, `SqliteOrdemServicoRepository`, `SqliteBaseConhecimentoRepository`, `BaseConhecimentoSeeder` |
+| `infrastructure` | `GroqLlmClient`, `GroqProperties`, `EnviadorEmailOsSmtp`, `EmailOsProperties`, `AgentConfiguration`, `SqliteOrdemServicoRepository`, `SqliteBaseConhecimentoRepository`, `BaseConhecimentoSeeder` |
 
 ## Fluxo de uma mensagem
 
@@ -30,6 +30,7 @@ cli  ->  application  ->  domain  <-  infrastructure
 5. Se houver o bloco `[ABRIR_OS]`, `ExtratorIntencaoAberturaOs` faz o parsing determinístico do JSON.
 6. O domínio valida horário, tipo de serviço e taxa; o sistema calcula os totais com `BigDecimal`.
 7. `AgendamentoService` persiste a Ordem de Serviço no SQLite.
+8. Com o envio configurado, `AgendamentoService` aciona o `EnviadorEmailOs` (adaptador SMTP) para enviar a confirmação ao cliente. Falha ou configuração incompleta é registrada em log e não desfaz a OS.
 
 ## Roadmap
 
@@ -38,10 +39,10 @@ cli  ->  application  ->  domain  <-  infrastructure
 - **Etapa 1:** chat CLI no terminal + Groq + regras de horário e prompt.
 - **Etapa 2:** Ordem de Serviço com validação no domínio e persistência SQLite.
 - **Etapa 3:** base de conhecimento RAG com SQLite FTS5 e seed idempotente.
+- **Etapa 4:** confirmação de OS por e-mail (SMTP opcional, com falha não bloqueante).
 - **Prompt v2:** identidade, endereço, escopo, segurança, tom, encaminhamento humano e parcelamento no cartão (até 5x sem juros).
 
 ### Próximas etapas
 
 - **Verificação de agenda** antes de confirmar o horário de um agendamento.
-- **Envio de e-mail** de confirmação/relatório (enquanto não estiver ativo, o agendamento apenas fica registrado).
 - **Integração com WhatsApp**, reutilizando os mesmos casos de uso da camada `application`.

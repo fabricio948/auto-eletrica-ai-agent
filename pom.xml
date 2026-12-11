@@ -39,6 +39,12 @@
             <version>3.50.3.0</version>
         </dependency>
 
+        <!-- Envio de e-mail (SMTP) da confirmação de OS -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- Testes unitários (JUnit 5 + Mockito) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

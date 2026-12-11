@@ -13,6 +13,7 @@ import br.com.mdautoeletrica.domain.StatusOrdemServico;
 import br.com.mdautoeletrica.domain.TipoServico;
 import br.com.mdautoeletrica.testutil.BaseConhecimentoRepositoryFake;
 import br.com.mdautoeletrica.testutil.ClienteRepositoryFake;
+import br.com.mdautoeletrica.testutil.EnviadorEmailOsFake;
 import br.com.mdautoeletrica.testutil.LlmClientFake;
 import br.com.mdautoeletrica.testutil.OrdemServicoRepositoryFake;
 import java.math.BigDecimal;
@@ -216,7 +217,8 @@ class SessaoAtendimentoTest {
     private static SessaoAtendimento sessao(LlmClientFake llm, OrdemServicoRepositoryFake repositorio,
                                             BaseConhecimentoRepositoryFake baseConhecimento) {
         return new AtendimentoService(llm,
-                new AgendamentoService(repositorio, new ClienteRepositoryFake()),
+                new AgendamentoService(repositorio, new ClienteRepositoryFake(),
+                        EnviadorEmailOsFake.desabilitado()),
                 baseConhecimento, CLOCK_SEGUNDA_AS_DEZ).iniciarSessao();
     }
 

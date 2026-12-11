@@ -1,6 +1,7 @@
 package br.com.mdautoeletrica.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,6 +12,7 @@ import br.com.mdautoeletrica.domain.OrdemServico;
 import br.com.mdautoeletrica.domain.StatusOrdemServico;
 import br.com.mdautoeletrica.domain.TipoServico;
 import br.com.mdautoeletrica.testutil.ClienteRepositoryFake;
+import br.com.mdautoeletrica.testutil.EnviadorEmailOsFake;
 import br.com.mdautoeletrica.testutil.OrdemServicoRepositoryFake;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -26,7 +28,7 @@ class AgendamentoServiceTest {
     void deveAgendarOrdemServicoDeOficinaSemTaxaDeSocorro() {
         OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0042");
         AgendamentoService service = new AgendamentoService(
-                repositorio, new ClienteRepositoryFake());
+                repositorio, new ClienteRepositoryFake(), new EnviadorEmailOsFake());
 
         OrdemServico ordemServico = service.agendar(dados(
                 "Maria Silva", TELEFONE, EMAIL, "Fiat Uno 2015",
@@ -49,7 +51,7 @@ class AgendamentoServiceTest {
     void deveAgendarSocorroComTaxaFixaDeCinquenta() {
         OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0043");
         AgendamentoService service = new AgendamentoService(
-                repositorio, new ClienteRepositoryFake());
+                repositorio, new ClienteRepositoryFake(), new EnviadorEmailOsFake());
 
         OrdemServico ordemServico = service.agendar(dados(
                 "Maria Silva", TELEFONE, EMAIL, "Fiat Uno 2015",
@@ -65,7 +67,7 @@ class AgendamentoServiceTest {
     void deveRecusarAgendamentoForaDoHorarioComercialSemPersistir() {
         OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0044");
         AgendamentoService service = new AgendamentoService(
-                repositorio, new ClienteRepositoryFake());
+                repositorio, new ClienteRepositoryFake(), new EnviadorEmailOsFake());
         LocalDateTime sabado = LocalDateTime.of(2026, 12, 12, 10, 0);
 
         assertThrows(IllegalArgumentException.class, () -> service.agendar(dados(
@@ -78,7 +80,7 @@ class AgendamentoServiceTest {
     void deveCadastrarClienteNovoNoAgendamento() {
         OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0045");
         ClienteRepositoryFake clientes = new ClienteRepositoryFake();
-        AgendamentoService service = new AgendamentoService(repositorio, clientes);
+        AgendamentoService service = new AgendamentoService(repositorio, clientes, new EnviadorEmailOsFake());
 
         OrdemServico ordemServico = service.agendar(dados(
                 "Maria Silva", TELEFONE, EMAIL, "Fiat Uno 2015",
@@ -97,7 +99,7 @@ class AgendamentoServiceTest {
         OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0046");
         ClienteRepositoryFake clientes = new ClienteRepositoryFake();
         clientes.salvar(new Cliente(7, "Maria Silva", TELEFONE, "outro@exemplo.com"));
-        AgendamentoService service = new AgendamentoService(repositorio, clientes);
+        AgendamentoService service = new AgendamentoService(repositorio, clientes, new EnviadorEmailOsFake());
 
         OrdemServico ordemServico = service.agendar(dados(
                 "Maria S.", TELEFONE, EMAIL, "Fiat Uno 2015",
@@ -113,7 +115,7 @@ class AgendamentoServiceTest {
         OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0047");
         ClienteRepositoryFake clientes = new ClienteRepositoryFake();
         clientes.salvar(new Cliente(9, "Maria Silva", "11 98888-7777", EMAIL));
-        AgendamentoService service = new AgendamentoService(repositorio, clientes);
+        AgendamentoService service = new AgendamentoService(repositorio, clientes, new EnviadorEmailOsFake());
 
         OrdemServico ordemServico = service.agendar(dados(
                 "Maria", "11 97777-6666", EMAIL, "Fiat Uno 2015",
@@ -129,7 +131,7 @@ class AgendamentoServiceTest {
         ClienteRepositoryFake clientes = new ClienteRepositoryFake();
         clientes.salvar(new Cliente(7, "Maria Silva", TELEFONE, EMAIL));
         repositorio.salvar(ordemAtiva("OS-0001", 7, "Fiat Uno 2015", SEGUNDA_AS_DEZ));
-        AgendamentoService service = new AgendamentoService(repositorio, clientes);
+        AgendamentoService service = new AgendamentoService(repositorio, clientes, new EnviadorEmailOsFake());
 
         IllegalArgumentException erro = assertThrows(IllegalArgumentException.class,
                 () -> service.agendar(dados("Maria Silva", TELEFONE, EMAIL, "fiat uno 2015",
@@ -148,7 +150,7 @@ class AgendamentoServiceTest {
                 "OS-0001", 7, "Fiat Uno", LocalDateTime.of(2026, 12, 7, 8, 0)));
         repositorio.salvar(ordemAtiva(
                 "OS-0002", 7, "Gol", LocalDateTime.of(2026, 12, 7, 11, 30)));
-        AgendamentoService service = new AgendamentoService(repositorio, clientes);
+        AgendamentoService service = new AgendamentoService(repositorio, clientes, new EnviadorEmailOsFake());
 
         IllegalArgumentException erro = assertThrows(IllegalArgumentException.class,
                 () -> service.agendar(dados("Maria Silva", TELEFONE, EMAIL, "Civic",
@@ -166,7 +168,7 @@ class AgendamentoServiceTest {
             repositorio.salvar(ordemAtiva(
                     "OS-000" + cliente, cliente, "Veiculo " + cliente, SEGUNDA_AS_DEZ));
         }
-        AgendamentoService service = new AgendamentoService(repositorio, clientes);
+        AgendamentoService service = new AgendamentoService(repositorio, clientes, new EnviadorEmailOsFake());
 
         IllegalArgumentException erro = assertThrows(IllegalArgumentException.class,
                 () -> service.agendar(dados("Novo Cliente", "11 90000-0000", "novo@exemplo.com",
@@ -181,7 +183,7 @@ class AgendamentoServiceTest {
         OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0051");
         ClienteRepositoryFake clientes = new ClienteRepositoryFake();
         repositorio.salvar(ordemAtiva("OS-0001", 1, "Fiat Uno", SEGUNDA_AS_DEZ));
-        AgendamentoService service = new AgendamentoService(repositorio, clientes);
+        AgendamentoService service = new AgendamentoService(repositorio, clientes, new EnviadorEmailOsFake());
 
         IllegalArgumentException erro = assertThrows(IllegalArgumentException.class,
                 () -> service.agendar(dados("Novo Cliente", "11 90000-0000", "novo@exemplo.com",
@@ -195,11 +197,64 @@ class AgendamentoServiceTest {
     void deveRecusarDadosOuDependenciaNulos() {
         OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0001");
         ClienteRepositoryFake clientes = new ClienteRepositoryFake();
-        AgendamentoService service = new AgendamentoService(repositorio, clientes);
+        AgendamentoService service = new AgendamentoService(repositorio, clientes, new EnviadorEmailOsFake());
 
         assertThrows(NullPointerException.class, () -> service.agendar(null));
-        assertThrows(NullPointerException.class, () -> new AgendamentoService(null, clientes));
-        assertThrows(NullPointerException.class, () -> new AgendamentoService(repositorio, null));
+        assertThrows(NullPointerException.class,
+                () -> new AgendamentoService(null, clientes, new EnviadorEmailOsFake()));
+        assertThrows(NullPointerException.class,
+                () -> new AgendamentoService(repositorio, null, new EnviadorEmailOsFake()));
+        assertThrows(NullPointerException.class,
+                () -> new AgendamentoService(repositorio, clientes, null));
+    }
+
+    @Test
+    void deveEnviarConfirmacaoPorEmailAoAbrirOrdemServico() {
+        OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0052");
+        ClienteRepositoryFake clientes = new ClienteRepositoryFake();
+        EnviadorEmailOsFake enviador = new EnviadorEmailOsFake();
+        AgendamentoService service = new AgendamentoService(repositorio, clientes, enviador);
+
+        OrdemServico ordemServico = service.agendar(dados(
+                "Maria Silva", TELEFONE, EMAIL, "Fiat Uno 2015",
+                TipoServico.OFICINA, SEGUNDA_AS_DEZ));
+
+        assertTrue(service.confirmacaoPorEmailHabilitada());
+        assertEquals(1, enviador.enviadas().size());
+        EnviadorEmailOsFake.Confirmacao confirmacao = enviador.enviadas().getFirst();
+        assertEquals(EMAIL, confirmacao.cliente().email());
+        assertEquals(ordemServico, confirmacao.ordemServico());
+        assertEquals(ordemServico, repositorio.salvas().get("OS-0052"));
+    }
+
+    @Test
+    void deveManterOrdemServicoQuandoEnvioDeEmailFalha() {
+        OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0053");
+        AgendamentoService service = new AgendamentoService(
+                repositorio, new ClienteRepositoryFake(), EnviadorEmailOsFake.comFalha());
+
+        OrdemServico ordemServico = service.agendar(dados(
+                "Maria Silva", TELEFONE, EMAIL, "Fiat Uno 2015",
+                TipoServico.OFICINA, SEGUNDA_AS_DEZ));
+
+        assertEquals("OS-0053", ordemServico.id());
+        assertEquals(ordemServico, repositorio.salvas().get("OS-0053"));
+    }
+
+    @Test
+    void deveManterOrdemServicoQuandoEnvioDeEmailEstaDesabilitado() {
+        OrdemServicoRepositoryFake repositorio = new OrdemServicoRepositoryFake("OS-0054");
+        ClienteRepositoryFake clientes = new ClienteRepositoryFake();
+        EnviadorEmailOsFake enviador = EnviadorEmailOsFake.desabilitado();
+        AgendamentoService service = new AgendamentoService(repositorio, clientes, enviador);
+
+        OrdemServico ordemServico = service.agendar(dados(
+                "Maria Silva", TELEFONE, EMAIL, "Fiat Uno 2015",
+                TipoServico.OFICINA, SEGUNDA_AS_DEZ));
+
+        assertFalse(service.confirmacaoPorEmailHabilitada());
+        assertTrue(enviador.enviadas().isEmpty());
+        assertEquals(ordemServico, repositorio.salvas().get("OS-0054"));
     }
 
     private static DadosAgendamento dados(String nome, String telefone, String email, String veiculo,

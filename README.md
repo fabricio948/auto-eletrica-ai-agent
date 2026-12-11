@@ -1,6 +1,6 @@
 # MD Auto Elétrica AI Agent
 
-Assistente virtual de atendimento da **MD Auto Elétrica**, oficina de elétrica automotiva, construído em **Java 25 + Spring Boot**. O agente conversa com o cliente no terminal, aplica regras de negócio determinísticas, consulta uma base de conhecimento com **RAG (SQLite FTS5)** e registra **Ordens de Serviço** em SQLite.
+Assistente virtual de atendimento da **MD Auto Elétrica**, oficina de elétrica automotiva, construído em **Java 25 + Spring Boot**. O agente conversa com o cliente no terminal, aplica regras de negócio determinísticas, consulta uma base de conhecimento com **RAG (SQLite FTS5)**, registra **Ordens de Serviço** em SQLite e envia a confirmação da OS por e-mail quando o envio está configurado.
 
 ---
 
@@ -13,6 +13,7 @@ O projeto combina um LLM para a conversa natural com regras determinísticas par
 - **Base de conhecimento** com busca textual FTS5 (ranking BM25) injetada no prompt como contexto.
 - **Protocolo determinístico de abertura de OS**: o LLM emite um bloco `[ABRIR_OS]` com JSON e o sistema valida e persiste os dados.
 - **Persistência local** de Ordens de Serviço e da base de conhecimento em SQLite.
+- **Confirmação por e-mail** da OS via SMTP (`JavaMailSender`), opcional e configurável; falhas de envio nunca desfazem a OS.
 
 ---
 
@@ -25,6 +26,7 @@ O projeto combina um LLM para a conversa natural com regras determinísticas par
 | **Maven** | Build e execução de testes |
 | **Groq + `RestClient`** | Geração de respostas pelo LLM (`/chat/completions`) |
 | **SQLite + FTS5** | Persistência de OS e base de conhecimento com full-text search |
+| **Spring Mail (SMTP)** | Envio opcional do e-mail de confirmação da OS |
 | **JUnit 5 + Mockito** | Testes unitários e de integração |
 | **Docker / Dev Containers** | Ambiente de desenvolvimento reproduzível |
 
@@ -39,9 +41,9 @@ cli  ->  application  ->  domain  <-  infrastructure
 | Camada | Responsabilidade | Principais tipos |
 |---|---|---|
 | **`cli`** | Entrada e saída no terminal | `ChatCliRunner` (`CommandLineRunner`) |
-| **`application`** | Casos de uso e portas (interfaces) | `AtendimentoService`, `SessaoAtendimento`, `AgendamentoService`, `ConsultaOrdensServicoService`, `ConsultaBaseConhecimentoService`, `LlmClient`, `OrdemServicoRepository`, `BaseConhecimentoRepository`, `ExtratorIntencaoAberturaOs` |
+| **`application`** | Casos de uso e portas (interfaces) | `AtendimentoService`, `SessaoAtendimento`, `AgendamentoService`, `ConsultaOrdensServicoService`, `ConsultaBaseConhecimentoService`, `LlmClient`, `OrdemServicoRepository`, `BaseConhecimentoRepository`, `EnviadorEmailOs`, `ExtratorIntencaoAberturaOs` |
 | **`domain`** | Regras puras de negócio, sem Spring/JDBC | `HorarioComercial`, `Orcamento`, `OrdemServico`, `TipoServico`, `FormaPagamento`, `StatusOrdemServico`, `DocumentoConhecimento` |
-| **`infrastructure`** | Adaptadores técnicos | `GroqLlmClient`, `GroqProperties`, `AgentConfiguration`, `SqliteOrdemServicoRepository`, `SqliteBaseConhecimentoRepository`, `BaseConhecimentoSeeder` |
+| **`infrastructure`** | Adaptadores técnicos | `GroqLlmClient`, `GroqProperties`, `EnviadorEmailOsSmtp`, `EmailOsProperties`, `AgentConfiguration`, `SqliteOrdemServicoRepository`, `SqliteBaseConhecimentoRepository`, `BaseConhecimentoSeeder` |
 
 O domínio não conhece framework nem banco. A camada `application` depende apenas de `domain` e de suas próprias portas. A `infrastructure` implementa essas portas e é ligada ao Spring pela configuração.
 
@@ -54,6 +56,7 @@ O domínio não conhece framework nem banco. A camada `application` depende apen
 5. Se houver bloco `[ABRIR_OS]`, o `ExtratorIntencaoAberturaOs` faz o parsing determinístico.
 6. O domínio valida horário, tipo de serviço e taxas; o sistema calcula os totais.
 7. A Ordem de Serviço é persistida no SQLite.
+8. Se o envio de e-mail estiver configurado, o `EnviadorEmailOs` dispara a confirmação ao cliente; falha ou ausência de configuração apenas é registrada, sem desfazer a OS.
 
 ---
 
@@ -65,6 +68,7 @@ O domínio não conhece framework nem banco. A camada `application` depende apen
 - **Orçamento com `BigDecimal`**: valores Pix e Cartão, taxa de deslocamento/socorro de **R$ 50,00** apenas em atendimentos do tipo `SOCORRO`.
 - **Regras de pagamento no atendimento**: Pix ou Cartão; no cartão de crédito, parcelamento em **até 5x sem juros**; acima de 5x há juros, com taxa de referência confirmada pela equipe/sistema.
 - **Abertura de Ordem de Serviço** com validação determinística de horário e persistência em SQLite (`OS-0001`, `OS-0002`, ...).
+- **Confirmação da OS por e-mail** (SMTP) com dados do cliente, veículo, agendamento e orçamento. O envio é opcional (`EMAIL_OS_HABILITADO`) e nunca impede a abertura da OS: falhas ou configuração incompleta são registradas em log e a OS permanece criada.
 - **Base de conhecimento RAG** em SQLite FTS5, com ranking BM25, sanitização da consulta e seed idempotente de 7 documentos (bateria, alternador, motor de partida, chicote/fusíveis, socorro, pagamento e horários).
 - **Comando de diagnóstico `/rag`** para inspecionar no terminal o que a recuperação retorna.
 - **Segurança e tom**: orientação para casos de cheiro de queimado/fumaça/faíscas, respostas curtas, limite de piadas e proibição de piadas em emergência/reclamação.
@@ -94,6 +98,15 @@ cp .env.example .env
 | `GROQ_TEMPERATURE` | Não | Temperatura do modelo (padrão: `0.2`) |
 | `GROQ_TIMEOUT` | Não | Timeout de conexão/leitura (padrão: `30s`) |
 | `SQLITE_DB_PATH` | Não | Caminho do banco (padrão: `./data/md_auto_eletrica.db`) |
+| `EMAIL_OS_HABILITADO` | Não | Liga/desliga o envio da confirmação da OS (padrão: `false`) |
+| `EMAIL_OS_REMETENTE` | Não* | E-mail de origem das mensagens |
+| `EMAIL_OS_HOST` | Não* | Host SMTP |
+| `EMAIL_OS_PORTA` | Não | Porta SMTP (padrão: `587`) |
+| `EMAIL_OS_USUARIO` | Não | Usuário de autenticação SMTP (opcional em relays sem auth) |
+| `EMAIL_OS_SENHA` | Não | Senha de autenticação SMTP |
+| `EMAIL_OS_STARTTLS` | Não | Habilita STARTTLS (padrão: `true`) |
+
+\* Obrigatórias apenas quando `EMAIL_OS_HABILITADO=true`; sem elas o envio é tratado como desabilitado.
 
 O arquivo `.env` **nunca deve ser versionado** — use o `.env.example` como referência.
 
@@ -163,8 +176,9 @@ src/main/java/br/com/mdautoeletrica/
 ├── cli/                 # ChatCliRunner e comandos do terminal
 ├── application/         # Casos de uso e portas
 ├── domain/              # Regras de negócio puras
-└── infrastructure/      # Groq, SQLite, FTS5, seed e configuração Spring
+└── infrastructure/      # Groq, e-mail SMTP, SQLite, FTS5, seed e configuração Spring
     ├── config/
+    ├── email/
     ├── groq/
     └── sqlite/
 ```
@@ -180,9 +194,9 @@ src/main/java/br/com/mdautoeletrica/
 - [x] Protocolo de abertura de OS com validação e persistência em SQLite.
 - [x] Base de conhecimento RAG com SQLite FTS5 e seed idempotente.
 - [x] Prompt de atendimento v2 e regras de parcelamento no cartão.
+- [x] Envio de e-mail de confirmação da OS via SMTP (`EnviadorEmailOs`), opcional e resiliente a falhas.
 
 ### Próximas etapas
 
 - [ ] **Verificação de agenda** antes de confirmar o horário de um agendamento.
-- [ ] **Envio de e-mail** de confirmação/relatório (enquanto não estiver ativo, o agente apenas registra o agendamento).
 - [ ] **Integração com WhatsApp**, reutilizando os mesmos casos de uso da camada `application`.

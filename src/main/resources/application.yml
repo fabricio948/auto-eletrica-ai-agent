@@ -18,3 +18,13 @@ groq:
   model: ${GROQ_MODEL:openai/gpt-oss-120b}
   temperature: ${GROQ_TEMPERATURE:0.2}
   timeout: ${GROQ_TIMEOUT:30s}
+
+email:
+  os:
+    habilitado: ${EMAIL_OS_HABILITADO:false}
+    remetente: ${EMAIL_OS_REMETENTE:}
+    host: ${EMAIL_OS_HOST:}
+    porta: ${EMAIL_OS_PORTA:587}
+    usuario: ${EMAIL_OS_USUARIO:}
+    senha: ${EMAIL_OS_SENHA:}
+    starttls: ${EMAIL_OS_STARTTLS:true}
