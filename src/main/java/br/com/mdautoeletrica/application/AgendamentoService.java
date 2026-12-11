@@ -5,6 +5,7 @@ import br.com.mdautoeletrica.domain.Orcamento;
 import br.com.mdautoeletrica.domain.OrdemServico;
 import br.com.mdautoeletrica.domain.RegrasAgendamento;
 import br.com.mdautoeletrica.domain.StatusOrdemServico;
+import java.util.List;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,8 +19,10 @@ import org.slf4j.LoggerFactory;
  * configurado. Falha ou ausência de configuração de e-mail nunca impedem nem
  * desfazem a criação da Ordem de Serviço.</p>
  *
- * <p>O horário comercial é validado pelo próprio domínio, tanto em
- * {@link RegrasAgendamento} quanto no construtor de {@link OrdemServico}.</p>
+ * <p>O horário só é confirmado após consultar as OS ativas: horário comercial,
+ * capacidade por horário e intervalo de segurança são validados pelo domínio em
+ * {@link RegrasAgendamento}. Qualquer violação lança
+ * {@link IllegalArgumentException} e impede a persistência da OS.</p>
  */
 public final class AgendamentoService {
 
@@ -48,8 +51,8 @@ public final class AgendamentoService {
         Objects.requireNonNull(dados, "dados não podem ser nulos");
 
         Cliente cliente = obterOuCriarCliente(dados);
-        RegrasAgendamento.validar(
-                cliente.id(), dados.veiculo(), dados.agendadoPara(), repositorio.listarAtivas());
+        List<OrdemServico> ativas = repositorio.listarAtivas();
+        RegrasAgendamento.validar(cliente.id(), dados.veiculo(), dados.agendadoPara(), ativas);
 
         Orcamento orcamento = Orcamento.para(
                 dados.valorPix(), dados.valorCartao(), dados.tipoServico());

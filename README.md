@@ -9,7 +9,7 @@ Assistente virtual de atendimento da **MD Auto Elétrica**, oficina de elétrica
 O projeto combina um LLM para a conversa natural com regras determinísticas para tudo que não pode depender da criatividade do modelo:
 
 - **Conversa** via Groq (API compatível com OpenAI, usando `RestClient`).
-- **Horário comercial, orçamento e validação de OS** calculados no domínio, com `BigDecimal`.
+- **Horário comercial, disponibilidade de agenda, orçamento e validação de OS** calculados no domínio, com `BigDecimal`.
 - **Base de conhecimento** com busca textual FTS5 (ranking BM25) injetada no prompt como contexto.
 - **Protocolo determinístico de abertura de OS**: o LLM emite um bloco `[ABRIR_OS]` com JSON e o sistema valida e persiste os dados.
 - **Persistência local** de Ordens de Serviço e da base de conhecimento em SQLite.
@@ -42,7 +42,7 @@ cli  ->  application  ->  domain  <-  infrastructure
 |---|---|---|
 | **`cli`** | Entrada e saída no terminal | `ChatCliRunner` (`CommandLineRunner`) |
 | **`application`** | Casos de uso e portas (interfaces) | `AtendimentoService`, `SessaoAtendimento`, `AgendamentoService`, `ConsultaOrdensServicoService`, `ConsultaBaseConhecimentoService`, `LlmClient`, `OrdemServicoRepository`, `BaseConhecimentoRepository`, `EnviadorEmailOs`, `ExtratorIntencaoAberturaOs` |
-| **`domain`** | Regras puras de negócio, sem Spring/JDBC | `HorarioComercial`, `Orcamento`, `OrdemServico`, `TipoServico`, `FormaPagamento`, `StatusOrdemServico`, `DocumentoConhecimento` |
+| **`domain`** | Regras puras de negócio, sem Spring/JDBC | `HorarioComercial`, `RegrasAgendamento`, `DisponibilidadeAgenda`, `Cliente`, `Orcamento`, `OrdemServico`, `TipoServico`, `FormaPagamento`, `StatusOrdemServico`, `DocumentoConhecimento` |
 | **`infrastructure`** | Adaptadores técnicos | `GroqLlmClient`, `GroqProperties`, `EnviadorEmailOsSmtp`, `EmailOsProperties`, `AgentConfiguration`, `SqliteOrdemServicoRepository`, `SqliteBaseConhecimentoRepository`, `BaseConhecimentoSeeder` |
 
 O domínio não conhece framework nem banco. A camada `application` depende apenas de `domain` e de suas próprias portas. A `infrastructure` implementa essas portas e é ligada ao Spring pela configuração.
@@ -54,7 +54,7 @@ O domínio não conhece framework nem banco. A camada `application` depende apen
 3. O prompt de sistema (v2) é montado com data/hora atuais, situação da loja e contexto RAG.
 4. O LLM gera a resposta.
 5. Se houver bloco `[ABRIR_OS]`, o `ExtratorIntencaoAberturaOs` faz o parsing determinístico.
-6. O domínio valida horário, tipo de serviço e taxas; o sistema calcula os totais.
+6. O domínio valida o horário comercial, consulta a disponibilidade da agenda (capacidade de 4 carros por horário e intervalo mínimo de 3 horas), o tipo de serviço e as taxas; o sistema calcula os totais. Horário indisponível impede a persistência.
 7. A Ordem de Serviço é persistida no SQLite.
 8. Se o envio de e-mail estiver configurado, o `EnviadorEmailOs` dispara a confirmação ao cliente; falha ou ausência de configuração apenas é registrada, sem desfazer a OS.
 
@@ -68,6 +68,7 @@ O domínio não conhece framework nem banco. A camada `application` depende apen
 - **Orçamento com `BigDecimal`**: valores Pix e Cartão, taxa de deslocamento/socorro de **R$ 50,00** apenas em atendimentos do tipo `SOCORRO`.
 - **Regras de pagamento no atendimento**: Pix ou Cartão; no cartão de crédito, parcelamento em **até 5x sem juros**; acima de 5x há juros, com taxa de referência confirmada pela equipe/sistema.
 - **Abertura de Ordem de Serviço** com validação determinística de horário e persistência em SQLite (`OS-0001`, `OS-0002`, ...).
+- **Verificação de agenda antes de confirmar o horário**: consulta as OS ativas e só persiste o agendamento dentro do expediente, com no máximo **4 carros por horário** e **intervalo mínimo de 3 horas** entre agendamentos ativos. A verificação retorna um resultado explícito (disponível ou motivo) e a recusa impede a criação da OS.
 - **Confirmação da OS por e-mail** (SMTP) com dados do cliente, veículo, agendamento e orçamento. O envio é opcional (`EMAIL_OS_HABILITADO`) e nunca impede a abertura da OS: falhas ou configuração incompleta são registradas em log e a OS permanece criada.
 - **Base de conhecimento RAG** em SQLite FTS5, com ranking BM25, sanitização da consulta e seed idempotente de 7 documentos (bateria, alternador, motor de partida, chicote/fusíveis, socorro, pagamento e horários).
 - **Comando de diagnóstico `/rag`** para inspecionar no terminal o que a recuperação retorna.
@@ -230,8 +231,8 @@ src/main/java/br/com/mdautoeletrica/
 - [x] Base de conhecimento RAG com SQLite FTS5 e seed idempotente.
 - [x] Prompt de atendimento v2 e regras de parcelamento no cartão.
 - [x] Envio de e-mail de confirmação da OS via SMTP (`EnviadorEmailOs`), opcional e resiliente a falhas.
+- [x] Verificação de agenda antes de confirmar o horário de um agendamento (horário comercial, capacidade de 4 carros e intervalo mínimo de 3 horas).
 
 ### Próximas etapas
 
-- [ ] **Verificação de agenda** antes de confirmar o horário de um agendamento.
 - [ ] **Integração com WhatsApp**, reutilizando os mesmos casos de uso da camada `application`.

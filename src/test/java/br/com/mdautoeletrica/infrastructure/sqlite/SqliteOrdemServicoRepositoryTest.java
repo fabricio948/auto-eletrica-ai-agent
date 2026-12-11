@@ -26,6 +26,7 @@ class SqliteOrdemServicoRepositoryTest {
     @TempDir
     Path diretorioTemporario;
 
+    private JdbcClient jdbcClient;
     private SqliteOrdemServicoRepository repositorio;
 
     @BeforeEach
@@ -33,7 +34,8 @@ class SqliteOrdemServicoRepositoryTest {
         DriverManagerDataSource dataSource = new DriverManagerDataSource();
         dataSource.setDriverClassName("org.sqlite.JDBC");
         dataSource.setUrl("jdbc:sqlite:" + diretorioTemporario.resolve("teste.db"));
-        repositorio = new SqliteOrdemServicoRepository(JdbcClient.create(dataSource));
+        jdbcClient = JdbcClient.create(dataSource);
+        repositorio = new SqliteOrdemServicoRepository(jdbcClient);
     }
 
     @Test
@@ -125,6 +127,18 @@ class SqliteOrdemServicoRepositoryTest {
                 .toList();
 
         assertEquals(List.of("OS-0001", "OS-0002"), ativas);
+    }
+
+    @Test
+    void deveCriarIndiceParaConsultaDeAgenda() {
+        Integer indices = jdbcClient.sql("""
+                        SELECT COUNT(*) FROM sqlite_master
+                        WHERE type = 'index' AND name = 'idx_ordens_servico_status_agendado'
+                        """)
+                .query(Integer.class)
+                .single();
+
+        assertEquals(1, indices);
     }
 
     @Test

@@ -4,17 +4,20 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Regras determinísticas de agendamento da MD Auto Elétrica, aplicadas antes
  * de persistir uma nova Ordem de Serviço.
  *
- * <p>Só contam como ocupantes da agenda as OS com status ativo
- * ({@link StatusOrdemServico#estaAtiva()}). Agendamentos no <strong>mesmo
+ * <p>A consulta de agenda considera apenas as OS ativas
+ * ({@link StatusOrdemServico#estaAtiva()}) e devolve um resultado explícito:
+ * disponível ou o motivo da indisponibilidade. Agendamentos no <strong>mesmo
  * horário</strong> não são barrados pelo intervalo de segurança: eles são
  * limitados pela capacidade de {@value #CAPACIDADE_MAXIMA_POR_HORARIO} carros
  * por horário. O intervalo de {@value #INTERVALO_SEGURANCA_HORAS} horas vale
- * entre horários distintos.</p>
+ * entre horários distintos, o que na prática restringe cada janela de 3 horas
+ * a um único horário.</p>
  */
 public final class RegrasAgendamento {
 
@@ -28,8 +31,43 @@ public final class RegrasAgendamento {
     public static final int INTERVALO_SEGURANCA_HORAS = 3;
 
     private static final Duration INTERVALO_SEGURANCA = Duration.ofHours(INTERVALO_SEGURANCA_HORAS);
+    private static final String MENSAGEM_FORA_DO_HORARIO =
+            "agendamento deve estar dentro do horário comercial: ";
+    private static final String MENSAGEM_CAPACIDADE = "capacidade máxima de "
+            + CAPACIDADE_MAXIMA_POR_HORARIO + " carros para este horário atingida; "
+            + "escolha outro horário ou fale com a equipe";
+    private static final String MENSAGEM_INTERVALO = "é necessário intervalo mínimo de "
+            + INTERVALO_SEGURANCA_HORAS + " horas entre agendamentos ativos; "
+            + "escolha outro horário";
 
     private RegrasAgendamento() {
+    }
+
+    /**
+     * Verifica deterministicamente se o horário pode receber um novo
+     * agendamento, sem considerar limites por cliente.
+     *
+     * @param horario    horário desejado
+     * @param existentes OS já cadastradas (ativas e inativas)
+     * @return disponibilidade explícita; quando indisponível, com o motivo
+     */
+    public static DisponibilidadeAgenda verificarDisponibilidade(LocalDateTime horario,
+                                                                 List<OrdemServico> existentes) {
+        Objects.requireNonNull(horario, "horario não pode ser nulo");
+        Objects.requireNonNull(existentes, "existentes não podem ser nulos");
+
+        if (!HorarioComercial.estaAberto(horario)) {
+            return DisponibilidadeAgenda.indisponivel(MENSAGEM_FORA_DO_HORARIO + horario);
+        }
+
+        List<OrdemServico> ativas = ativas(existentes);
+        if (capacidadeAtingida(horario, ativas)) {
+            return DisponibilidadeAgenda.indisponivel(MENSAGEM_CAPACIDADE);
+        }
+        if (intervaloInsuficiente(horario, ativas)) {
+            return DisponibilidadeAgenda.indisponivel(MENSAGEM_INTERVALO);
+        }
+        return DisponibilidadeAgenda.disponivel();
     }
 
     /**
@@ -50,19 +88,38 @@ public final class RegrasAgendamento {
         Objects.requireNonNull(horario, "horario não pode ser nulo");
         Objects.requireNonNull(existentes, "existentes não podem ser nulos");
 
-        if (!HorarioComercial.estaAberto(horario)) {
-            throw new IllegalArgumentException(
-                    "agendamento deve estar dentro do horário comercial: " + horario);
+        Optional<String> indisponibilidade =
+                verificarDisponibilidade(horario, existentes).motivo();
+        if (indisponibilidade.isPresent()) {
+            throw new IllegalArgumentException(indisponibilidade.get());
         }
 
-        List<OrdemServico> ativas = existentes.stream()
-                .filter(ordemServico -> ordemServico.status().estaAtiva())
-                .toList();
-
+        List<OrdemServico> ativas = ativas(existentes);
         validarDuplicidade(clienteId, veiculo, ativas);
         validarLimitePorCliente(clienteId, ativas);
-        validarCapacidade(horario, ativas);
-        validarIntervaloSeguranca(horario, ativas);
+    }
+
+    private static List<OrdemServico> ativas(List<OrdemServico> existentes) {
+        return existentes.stream()
+                .filter(ordemServico -> ordemServico.status().estaAtiva())
+                .toList();
+    }
+
+    private static boolean capacidadeAtingida(LocalDateTime horario,
+                                              List<OrdemServico> ativas) {
+        long noHorario = ativas.stream()
+                .filter(ordemServico -> ordemServico.agendadoPara().equals(horario))
+                .count();
+        return noHorario >= CAPACIDADE_MAXIMA_POR_HORARIO;
+    }
+
+    private static boolean intervaloInsuficiente(LocalDateTime horario,
+                                                 List<OrdemServico> ativas) {
+        long minutos = INTERVALO_SEGURANCA.toMinutes();
+        return ativas.stream()
+                .map(ordemServico -> ordemServico.agendadoPara())
+                .filter(outro -> !outro.equals(horario))
+                .anyMatch(outro -> Math.abs(Duration.between(horario, outro).toMinutes()) < minutos);
     }
 
     private static void validarDuplicidade(long clienteId, String veiculo,
@@ -85,32 +142,6 @@ public final class RegrasAgendamento {
             throw new IllegalArgumentException("limite de " + MAX_OS_ATIVAS_POR_CLIENTE
                     + " OS ativas por cliente atingido; "
                     + "conclua uma OS ou fale com a equipe");
-        }
-    }
-
-    private static void validarCapacidade(LocalDateTime horario, List<OrdemServico> ativas) {
-        long noHorario = ativas.stream()
-                .filter(ordemServico -> ordemServico.agendadoPara().equals(horario))
-                .count();
-        if (noHorario >= CAPACIDADE_MAXIMA_POR_HORARIO) {
-            throw new IllegalArgumentException("capacidade máxima de "
-                    + CAPACIDADE_MAXIMA_POR_HORARIO
-                    + " carros para este horário atingida; "
-                    + "escolha outro horário ou fale com a equipe");
-        }
-    }
-
-    private static void validarIntervaloSeguranca(LocalDateTime horario,
-                                                  List<OrdemServico> ativas) {
-        long minutos = INTERVALO_SEGURANCA.toMinutes();
-        boolean conflito = ativas.stream()
-                .map(OrdemServico::agendadoPara)
-                .filter(outro -> !outro.equals(horario))
-                .anyMatch(outro -> Math.abs(Duration.between(horario, outro).toMinutes()) < minutos);
-        if (conflito) {
-            throw new IllegalArgumentException("é necessário intervalo mínimo de "
-                    + INTERVALO_SEGURANCA_HORAS
-                    + " horas entre agendamentos ativos; escolha outro horário");
         }
     }
 }

@@ -2,6 +2,7 @@ package br.com.mdautoeletrica.domain;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -119,6 +120,92 @@ class RegrasAgendamentoTest {
                         () -> RegrasAgendamento.validar(1, "Fiat Uno", DEZ, null)),
                 () -> assertThrows(IllegalArgumentException.class,
                         () -> RegrasAgendamento.validar(-1, "Fiat Uno", DEZ, List.of())));
+    }
+
+    @Test
+    void deveRetornarDisponivelQuandoHorarioEstiverLivre() {
+        DisponibilidadeAgenda disponibilidade =
+                RegrasAgendamento.verificarDisponibilidade(DEZ, List.of());
+
+        assertTrue(disponibilidade.estaDisponivel());
+        assertFalse(disponibilidade.estaIndisponivel());
+        assertTrue(disponibilidade.motivo().isEmpty());
+    }
+
+    @Test
+    void deveRetornarMotivoQuandoHorarioForaDoComercial() {
+        LocalDateTime almoco = LocalDateTime.of(2026, 12, 7, 12, 30);
+
+        DisponibilidadeAgenda disponibilidade =
+                RegrasAgendamento.verificarDisponibilidade(almoco, List.of());
+
+        assertTrue(disponibilidade.estaIndisponivel());
+        assertTrue(disponibilidade.motivo().orElseThrow().contains("horário comercial"));
+    }
+
+    @Test
+    void deveRetornarMotivoQuandoCapacidadeEstiverAtingida() {
+        List<OrdemServico> ativas = List.of(
+                osAtiva(1, "Veiculo 1", DEZ),
+                osAtiva(2, "Veiculo 2", DEZ),
+                osAtiva(3, "Veiculo 3", DEZ),
+                osAtiva(4, "Veiculo 4", DEZ));
+
+        DisponibilidadeAgenda disponibilidade =
+                RegrasAgendamento.verificarDisponibilidade(DEZ, ativas);
+
+        assertTrue(disponibilidade.estaIndisponivel());
+        assertTrue(disponibilidade.motivo().orElseThrow()
+                .contains("capacidade máxima de 4 carros"));
+    }
+
+    @Test
+    void deveRetornarMotivoQuandoIntervaloForMenorQueTresHoras() {
+        List<OrdemServico> ativas = List.of(osAtiva(1, "Fiat Uno", DEZ));
+
+        DisponibilidadeAgenda disponibilidade =
+                RegrasAgendamento.verificarDisponibilidade(DEZ.plusHours(1), ativas);
+
+        assertTrue(disponibilidade.estaIndisponivel());
+        assertTrue(disponibilidade.motivo().orElseThrow().contains("3 horas"));
+    }
+
+    @Test
+    void deveRetornarDisponivelComQuartoCarroNoMesmoHorario() {
+        List<OrdemServico> ativas = List.of(
+                osAtiva(1, "Veiculo 1", DEZ),
+                osAtiva(2, "Veiculo 2", DEZ),
+                osAtiva(3, "Veiculo 3", DEZ));
+
+        DisponibilidadeAgenda disponibilidade =
+                RegrasAgendamento.verificarDisponibilidade(DEZ, ativas);
+
+        assertTrue(disponibilidade.estaDisponivel());
+    }
+
+    @Test
+    void deveRetornarDisponivelComIntervaloExatamenteDeTresHoras() {
+        List<OrdemServico> ativas = List.of(osAtiva(1, "Fiat Uno", OITO));
+
+        DisponibilidadeAgenda disponibilidade =
+                RegrasAgendamento.verificarDisponibilidade(OITO.plusHours(3), ativas);
+
+        assertTrue(disponibilidade.estaDisponivel());
+    }
+
+    @Test
+    void deveRecusarEntradaNulaNaVerificacaoDeDisponibilidade() {
+        assertAll(
+                () -> assertThrows(NullPointerException.class,
+                        () -> RegrasAgendamento.verificarDisponibilidade(null, List.of())),
+                () -> assertThrows(NullPointerException.class,
+                        () -> RegrasAgendamento.verificarDisponibilidade(DEZ, null)));
+    }
+
+    @Test
+    void deveRecusarMotivoVazioNaDisponibilidade() {
+        assertThrows(IllegalArgumentException.class,
+                () -> DisponibilidadeAgenda.indisponivel("  "));
     }
 
     private static OrdemServico osAtiva(long clienteId, String veiculo, LocalDateTime horario) {

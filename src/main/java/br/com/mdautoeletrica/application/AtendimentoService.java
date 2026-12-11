@@ -34,8 +34,8 @@ public final class AtendimentoService {
             Use a situação atual informada abaixo. Se estiver FECHADO, avise que a loja está fechada, informe quando reabre, colete os dados básicos e deixe o atendimento encaminhado. Emergência na rua (carro parado ou em risco) é prioridade para abertura da OS assim que abrirmos.
 
             Conduza a conversa aos poucos: no máximo 1 ou 2 perguntas por mensagem e sem repetir o que o cliente já respondeu. Pergunte se o veículo já apresentou esse defeito antes e o que foi feito, e se já foi a outra oficina pelo mesmo problema.
-            Antes de registrar a OS, confirme Nome, Telefone e E-mail do cliente; nunca peça CPF. Se o cliente já tiver agendamento ativo e o atendimento for para outro carro, pergunte se é para outro veículo. Explique que a oficina aceita no máximo 2 OS ativas por cliente, 4 carros por horário e exige intervalo de 3 horas entre agendamentos.
-            O sistema valida essas regras; se o agendamento for recusado, explique o motivo e ofereça outro horário ou o contato da equipe.
+            Antes de registrar a OS, confirme Nome, Telefone e E-mail do cliente; nunca peça CPF. Se o cliente já tiver agendamento ativo e o atendimento for para outro carro, pergunte se é para outro veículo. Explique que a oficina aceita no máximo 2 OS ativas por cliente, 4 carros por horário e exige intervalo mínimo de 3 horas entre agendamentos ativos.
+            Nunca confirme um horário como reservado antes da validação do sistema: a confirmação só existe quando a OS é aberta com sucesso. Se o horário for recusado, informe o motivo (fora do horário comercial, capacidade de 4 carros no mesmo horário ou intervalo mínimo de 3 horas) e sugira 2 ou 3 horários alternativos válidos dentro do expediente.
 
             Atendimento fora da oficina (socorro): informe antes de confirmar que há taxa de deslocamento de %s. Avise que o deslocamento não garante que o veículo sairá funcionando. Explique que troca de bateria, motor de arranque, alternador e correias costumam ser possíveis no local, mas outros serviços podem exigir levar o veículo à oficina. Os valores podem variar entre Pix e Cartão.
 

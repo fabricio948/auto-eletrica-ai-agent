@@ -8,10 +8,19 @@
 ## Divisão de Responsabilidades
 
 1. **Prompt v2 (`application/AtendimentoService`)**: identidade de assistente virtual, privacidade (nunca pedir senha/cartão/CPF), endereço e contato humano, escopo de serviços, horário de funcionamento, condução gradual, política de socorro, segurança, tom e encaminhamento humano com resumo estruturado. O prompt recebe a data/hora atuais e a situação da loja via `Clock`.
-2. **Código Java (`domain`)**: verificação real de horário comercial (seg–sex `08:00–12:00` e `13:30–18:00`, fechado no almoço e após as 18:00), validação da Ordem de Serviço, cálculo de totais com `BigDecimal` e taxa de deslocamento/socorro de **R$ 50,00** apenas para `TipoServico.SOCORRO`.
-3. **Protocolo determinístico de OS (`application`)**: o LLM emite o bloco `[ABRIR_OS]` com JSON; `ExtratorIntencaoAberturaOs` faz o parsing, o domínio valida e o sistema calcula os totais. O modelo nunca calcula valores nem inventa preços, prazos ou disponibilidade.
+2. **Código Java (`domain`)**: verificação real de horário comercial (seg–sex `08:00–12:00` e `13:30–18:00`, fechado no almoço e após as 18:00), disponibilidade de agenda (capacidade de 4 carros por horário e intervalo mínimo de 3 horas, retornando disponível ou o motivo), validação da Ordem de Serviço, cálculo de totais com `BigDecimal` e taxa de deslocamento/socorro de **R$ 50,00** apenas para `TipoServico.SOCORRO`.
+3. **Protocolo determinístico de OS (`application`)**: o LLM emite o bloco `[ABRIR_OS]` com JSON; `ExtratorIntencaoAberturaOs` faz o parsing, o caso de uso consulta a agenda e o domínio valida. O sistema calcula os totais e horário indisponível impede a persistência. O modelo nunca calcula valores nem inventa preços, prazos ou disponibilidade.
 4. **SQLite (`infrastructure`)**: Ordens de Serviço e base de conhecimento RAG com FTS5. O seed de conhecimento é idempotente (só popula com a base vazia) e a consulta do cliente é sanitizada antes do `MATCH`.
 5. **Confirmação por e-mail (`application`/`infrastructure`)**: após persistir a OS, o caso de uso aciona a porta `EnviadorEmailOs` quando o envio está habilitado e configurado. A falha no envio é registrada em log e nunca desfaz nem impede a OS. O prompt informa ao modelo se a confirmação por e-mail está ativa, para não prometer envio inexistente.
+
+## Agenda
+
+- A verificação de disponibilidade é determinística e roda **antes** de persistir a OS.
+- Horário comercial: seg–sex `08:00–12:00` e `13:30–18:00`.
+- Capacidade: até **4 carros ativos** no mesmo horário.
+- Intervalo mínimo: **3 horas** entre horários distintos; o mesmo horário pode receber até 4 carros.
+- O resultado é explícito (`DisponibilidadeAgenda`): disponível ou motivo da indisponibilidade.
+- A recusa impede a criação da OS; o prompt orienta o modelo a informar o motivo e sugerir horários alternativos válidos.
 
 ## Pagamento
 

@@ -51,12 +51,19 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
 
     private static final String FILTRO_ATIVAS = "status IN ('ABERTA', 'EM_ANDAMENTO')";
 
+    /** Acelera a consulta de agenda por status e horário. */
+    private static final String INDICE_AGENDA = """
+            CREATE INDEX IF NOT EXISTS idx_ordens_servico_status_agendado
+            ON ordens_servico (status, agendado_para)
+            """;
+
     private final JdbcClient jdbcClient;
 
     public SqliteOrdemServicoRepository(JdbcClient jdbcClient) {
         this.jdbcClient = Objects.requireNonNull(jdbcClient, "jdbcClient não pode ser nulo");
         criarTabela();
         migrarColunasLegadas();
+        criarIndiceAgenda();
     }
 
     private void criarTabela() {
@@ -85,6 +92,10 @@ public class SqliteOrdemServicoRepository implements OrdemServicoRepository {
                             """)
                     .update();
         }
+    }
+
+    private void criarIndiceAgenda() {
+        jdbcClient.sql(INDICE_AGENDA).update();
     }
 
     @Override

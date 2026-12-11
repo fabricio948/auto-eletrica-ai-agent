@@ -69,6 +69,8 @@ class AtendimentoServiceTest {
                 () -> assertTrue(prompt.contains("2 OS ativas por cliente")),
                 () -> assertTrue(prompt.contains("4 carros por horário")),
                 () -> assertTrue(prompt.contains("3 horas entre agendamentos")),
+                () -> assertTrue(prompt.contains("Nunca confirme um horário como reservado")),
+                () -> assertTrue(prompt.contains("sugira 2 ou 3 horários alternativos")),
                 () -> assertTrue(prompt.contains("\"clienteEmail\"")),
                 () -> assertTrue(prompt.contains("\"veiculo\"")),
                 () -> assertTrue(prompt.contains("cheiro de queimado")),
