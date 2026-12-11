@@ -12,7 +12,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param accessToken         token de acesso da API da Meta
  * @param phoneNumberId       identificador do número comercial na API
  * @param apiUrl              URL base da API (padrão: {@value #API_URL_PADRAO})
- * @param testReferencePhone  quando preenchido, redireciona os envios para este número
  */
 @ConfigurationProperties(prefix = "whatsapp")
 public record WhatsappProperties(
@@ -20,8 +19,7 @@ public record WhatsappProperties(
         String verifyToken,
         String accessToken,
         String phoneNumberId,
-        String apiUrl,
-        String testReferencePhone) {
+        String apiUrl) {
 
     public static final String API_URL_PADRAO = "https://graph.facebook.com/v21.0";
 
@@ -31,7 +29,6 @@ public record WhatsappProperties(
         phoneNumberId = normalizar(phoneNumberId);
         String url = normalizar(apiUrl);
         apiUrl = url.isBlank() ? API_URL_PADRAO : url;
-        testReferencePhone = normalizar(testReferencePhone);
     }
 
     /** {@code true} quando o envio está ligado e as credenciais foram preenchidas. */

@@ -68,7 +68,7 @@ O domínio não conhece framework nem banco. A camada `application` depende apen
 - **Atendimento pelo WhatsApp Cloud API**: webhook `GET` (validação do token) e `POST` (mensagens de texto), com sessão isolada por número de telefone e histórico próprio. O telefone do remetente é usado automaticamente no cadastro do cliente.
 - **Idempotência e filtros do webhook**: mensagens que não são texto, eventos enviados pelo próprio número comercial (loop) e reenvios com o mesmo `messageId` são ignorados, sempre respondendo `200 OK`. JSON malformado retorna `400 Bad Request` em JSON.
 - **Padronização de erros HTTP**: todas as respostas de erro da API usam `application/json`.
-- **Envio de mensagens via `RestClient`** (`WhatsappCloudApiClient`), com suporte a redirecionamento para um número de teste (`WHATSAPP_TEST_REFERENCE_PHONE`).
+- **Envio de mensagens via `RestClient`** (`WhatsappCloudApiClient`), sempre para o número remetente (`from`) extraído do payload do webhook.
 - **Prompt de atendimento v2**: identidade de assistente virtual, privacidade (nunca pedir senha, cartão, CPF ou dados sensíveis), endereço, contato humano, escopo de serviços, condução gradual e encaminhamento para humano com resumo estruturado. O prompt também recebe a lista dos próximos dias úteis (dia da semana + data), evitando que o modelo calcule datas erradas.
 - **Horário comercial determinístico**: segunda a sexta, `08:00–12:00` e `13:30–18:00`; fechado no almoço (`12:00–13:30`), após `18:00`, sábados e domingos. Quando fechado, o prompt informa quando a loja reabre.
 - **Orçamento com `BigDecimal`**: valores Pix e Cartão, taxa de deslocamento/socorro de **R$ 50,00** apenas em atendimentos do tipo `SOCORRO`.
@@ -137,7 +137,6 @@ cp .env.example .env
 | `WHATSAPP_ACCESS_TOKEN` | Não* | Token de acesso da API da Meta |
 | `WHATSAPP_PHONE_NUMBER_ID` | Não* | Identificador do número comercial na API |
 | `WHATSAPP_API_URL` | Não | URL base da API (padrão: `https://graph.facebook.com/v21.0`) |
-| `WHATSAPP_TEST_REFERENCE_PHONE` | Não | Quando preenchido, redireciona todos os envios para este número (teste) |
 
 \* Obrigatórias apenas quando `WHATSAPP_ENABLED=true`; sem elas o envio é tratado como desabilitado (o webhook continua recebendo).
 
@@ -188,7 +187,7 @@ curl -X POST http://localhost:8080/api/webhooks/whatsapp \
   -d '{"entry":[{"changes":[{"value":{"metadata":{"display_phone_number":"5551988887777"},"messages":[{"from":"5551999990000","id":"wamid.1","type":"text","text":{"body":"Oi"}}]}}]}]}'
 ```
 
-> Para testar sem enviar mensagens reais, preencha `WHATSAPP_TEST_REFERENCE_PHONE`: todos os envios são redirecionados para esse número.
+> As respostas são sempre enviadas ao número remetente (`from`) extraído do payload; não há redirecionamento de destinatário. Nos testes automatizados, o `EnviadorMensagemWhatsappFake` registra o destinatário para validar esse roteamento.
 
 ### Configuração na Meta (teste)
 
@@ -205,7 +204,7 @@ No painel da Meta (**WhatsApp → Configuration → Webhook**):
 2. **Verify token:** o mesmo valor de `WHATSAPP_VERIFY_TOKEN` do `.env` (sem aspas ou espaços).
 3. Clique em **Verify and save** e assine o campo **`messages`**.
 4. Em **Subscribe**, inscreva a conta do WhatsApp (WABA) no app.
-5. Em **API Setup → To → Manage phone number list**, adicione o número que vai receber as respostas (a Meta confirma por código) e envie uma mensagem para o número de teste comercial.
+5. Em **API Setup → To → Manage phone number list**, adicione o mesmo número que enviará a mensagem (ele será o destinatário das respostas; a Meta confirma por código) e envie uma mensagem para o número de teste comercial.
 
 | Sintoma | Causa provável |
 |---|---|
@@ -213,7 +212,7 @@ No painel da Meta (**WhatsApp → Configuration → Webhook**):
 | `#131030 Recipient phone number not in allowed list` | Destinatário fora da lista do app de teste |
 | Verificação `200`, mas nenhum evento chega | Campo `messages` ou conta/WABA não inscritos |
 
-> O quick tunnel é temporário: ao reiniciar, a URL muda e precisa ser atualizada no painel. O access token do painel também expira; para produção use token permanente de System User e remova `WHATSAPP_TEST_REFERENCE_PHONE` para responder ao remetente real.
+> O quick tunnel é temporário: ao reiniciar, a URL muda e precisa ser atualizada no painel. O access token do painel também expira; para produção use token permanente de System User.
 
 ---
 

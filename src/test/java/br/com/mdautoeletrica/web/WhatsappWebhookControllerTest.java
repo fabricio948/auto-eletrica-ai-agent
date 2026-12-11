@@ -22,6 +22,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -50,7 +51,7 @@ class WhatsappWebhookControllerTest {
         ProcessadorMensagemWhatsapp processador = new ProcessadorMensagemWhatsapp(
                 new GerenciadorSessoesAtendimento(atendimento), enviador);
         WhatsappProperties properties = new WhatsappProperties(true, VERIFY_TOKEN,
-                "access-token", "123456", null, "");
+                "access-token", "123456", null);
 
         mockMvc = MockMvcBuilders.standaloneSetup(new WhatsappWebhookController(
                         properties, new WhatsappWebhookParser(new ObjectMapper()), processador))
@@ -99,6 +100,25 @@ class WhatsappWebhookControllerTest {
         assertEquals(1, enviador.envios().size());
         assertEquals(REMETENTE, enviador.envios().getFirst().destinatario());
         assertEquals("Olá! Como posso ajudar?", enviador.envios().getFirst().texto());
+    }
+
+    @Test
+    void deveEnviarRespostaParaCadaRemetenteDoPayload() throws Exception {
+        mockMvc.perform(post("/api/webhooks/whatsapp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payloadTexto("wamid.remetente.a", "5551111111111", "Oi")))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/webhooks/whatsapp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payloadTexto("wamid.remetente.b", "5551222222222", "Oi")))
+                .andExpect(status().isOk());
+
+        assertEquals(List.of(
+                new EnviadorMensagemWhatsappFake.Envio("5551111111111",
+                        "Olá! Como posso ajudar?"),
+                new EnviadorMensagemWhatsappFake.Envio("5551222222222",
+                        "Olá! Como posso ajudar?")),
+                enviador.envios());
     }
 
     @Test

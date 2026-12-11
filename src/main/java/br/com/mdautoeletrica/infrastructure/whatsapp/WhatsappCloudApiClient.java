@@ -13,8 +13,9 @@ import org.springframework.web.client.RestClient;
 
 /**
  * Adaptador da porta {@link EnviadorMensagemWhatsapp} para o WhatsApp Cloud API
- * da Meta, usando {@link RestClient}. Quando {@code WHATSAPP_TEST_REFERENCE_PHONE}
- * está preenchido, todos os envios são redirecionados para esse número.
+ * da Meta, usando {@link RestClient}. A resposta é sempre enviada ao número
+ * informado pela camada {@code application}, que corresponde ao remetente
+ * ({@code from}) extraído do payload do webhook.
  */
 @Component
 public class WhatsappCloudApiClient implements EnviadorMensagemWhatsapp {
@@ -42,10 +43,7 @@ public class WhatsappCloudApiClient implements EnviadorMensagemWhatsapp {
             return;
         }
 
-        String destino = properties.testReferencePhone().isBlank()
-                ? destinatario
-                : properties.testReferencePhone();
-        Requisicao requisicao = new Requisicao("whatsapp", destino, "text", new Texto(texto));
+        Requisicao requisicao = new Requisicao("whatsapp", destinatario, "text", new Texto(texto));
 
         restClient.post()
                 .uri(CAMINHO_MENSAGENS.formatted(properties.phoneNumberId()))
@@ -54,7 +52,7 @@ public class WhatsappCloudApiClient implements EnviadorMensagemWhatsapp {
                 .retrieve()
                 .toBodilessEntity();
 
-        LOG.info("Mensagem de WhatsApp enviada para {}.", destino);
+        LOG.info("Mensagem de WhatsApp enviada para {}.", destinatario);
     }
 
     private record Requisicao(

@@ -33,4 +33,3 @@ whatsapp:
   access-token: ${WHATSAPP_ACCESS_TOKEN:}
   phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
   api-url: ${WHATSAPP_API_URL:https://graph.facebook.com/v21.0}
-  test-reference-phone: ${WHATSAPP_TEST_REFERENCE_PHONE:}

@@ -16,7 +16,7 @@ cp .env.example .env
 - `SQLITE_DB_PATH` define o banco (padrão: `./data/md_auto_eletrica.db`).
 - `EMAIL_OS_*` configura o envio da confirmação de OS (`EMAIL_OS_HABILITADO`, `EMAIL_OS_HOST`, `EMAIL_OS_PORTA`, `EMAIL_OS_USUARIO`, `EMAIL_OS_SENHA`, `EMAIL_OS_REMETENTE`, `EMAIL_OS_STARTTLS`). Com `EMAIL_OS_HABILITADO=false` (padrão) ou configuração incompleta, a OS é criada normalmente e apenas o agendamento fica registrado.
 - `WHATSAPP_*` configura o webhook e o envio pela Cloud API (`WHATSAPP_ENABLED`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_API_URL`). Com `WHATSAPP_ENABLED=false` ou credenciais ausentes, o webhook continua recebendo, mas as respostas não são enviadas.
-- `WHATSAPP_TEST_REFERENCE_PHONE` redireciona **todos** os envios para um único número durante o desenvolvimento. Em produção, deixe vazio para responder ao remetente real.
+- As respostas são sempre enviadas ao remetente (`from`) extraído do payload do webhook; não há redirecionamento de destinatário. `WHATSAPP_TEST_REFERENCE_PHONE` não é lido pelo runtime e fica apenas como referência em testes automatizados/documentação.
 - Nunca versione o arquivo `.env`; use `.env.example` como referência.
 
 ## Comandos Úteis no DevContainer
@@ -75,7 +75,7 @@ https://<aleatorio>.trycloudflare.com/api/webhooks/whatsapp
 ### Teste local sem a Meta
 
 ```bash
-# Simula uma mensagem recebida (o envio da resposta ainda passa pela Cloud API)
+# Simula uma mensagem recebida (a resposta vai para o `from` do payload e passa pela Cloud API)
 curl -X POST http://localhost:8080/api/webhooks/whatsapp \
   -H "Content-Type: application/json" \
   -d '{"entry":[{"changes":[{"value":{"metadata":{"display_phone_number":"5551988887777"},"messages":[{"from":"5551999990000","id":"wamid.1","type":"text","text":{"body":"Oi"}}]}}]}]}'

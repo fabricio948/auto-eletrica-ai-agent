@@ -33,7 +33,7 @@ web  ->  application  ->  domain  <-  infrastructure
 8. O domínio valida horário comercial, disponibilidade da agenda (capacidade de 4 carros por horário e intervalo mínimo de 3 horas), endereço obrigatório no socorro (rua, número e CEP), tipo de serviço e taxa; o sistema calcula os totais com `BigDecimal`. Horário indisponível ou endereço ausente no socorro impede a persistência.
 9. `AgendamentoService` persiste a Ordem de Serviço no SQLite.
 10. Com o envio configurado, `AgendamentoService` aciona o `EnviadorEmailOs` (adaptador SMTP) para enviar a confirmação ao cliente. Falha ou configuração incompleta é registrada em log e não desfaz a OS.
-11. O `EnviadorMensagemWhatsapp` (adaptador `WhatsappCloudApiClient`) envia a resposta pela Cloud API; quando `WHATSAPP_TEST_REFERENCE_PHONE` está preenchido, os envios são redirecionados para o número de teste.
+11. O `EnviadorMensagemWhatsapp` (adaptador `WhatsappCloudApiClient`) envia a resposta pela Cloud API sempre para o número remetente (`from`) extraído do payload do webhook.
 
 ## Roadmap
 

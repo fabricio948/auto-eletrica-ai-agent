@@ -61,7 +61,10 @@ class ProcessadorMensagemWhatsappTest {
         processador.processar(new EventoMensagemWhatsapp("wamid.a", "5551111111111", "Oi"));
         processador.processar(new EventoMensagemWhatsapp("wamid.b", "5552222222222", "Oi"));
 
-        assertEquals(2, enviador.envios().size());
+        assertEquals(List.of("5551111111111", "5552222222222"),
+                enviador.envios().stream()
+                        .map(EnviadorMensagemWhatsappFake.Envio::destinatario)
+                        .toList());
         assertEquals(2, llm.chamadas().get(1).size(),
                 "a segunda sessão não pode herdar o histórico da primeira");
     }

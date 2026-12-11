@@ -39,21 +39,29 @@ class WhatsappCloudApiClientTest {
                         """))
                 .andRespond(withSuccess());
 
-        cliente(properties("")).enviarTexto("5551999990000", "Olá!");
+        cliente(properties()).enviarTexto("5551999990000", "Olá!");
 
         server.verify();
     }
 
     @Test
-    void deveRedirecionarEnvioParaONumeroDeTesteQuandoConfigurado() {
+    void deveEnviarParaCadaRemetenteSemRedirecionarParaNumeroDeTeste() {
         server.expect(requestTo(API_URL + "/" + PHONE_NUMBER_ID + "/messages"))
                 .andExpect(content().json("""
-                        {"messaging_product":"whatsapp","to":"5551977776666",
-                        "type":"text","text":{"body":"Teste"}}
+                        {"messaging_product":"whatsapp","to":"5551111111111",
+                        "type":"text","text":{"body":"Oi"}}
+                        """))
+                .andRespond(withSuccess());
+        server.expect(requestTo(API_URL + "/" + PHONE_NUMBER_ID + "/messages"))
+                .andExpect(content().json("""
+                        {"messaging_product":"whatsapp","to":"5551222222222",
+                        "type":"text","text":{"body":"Oi"}}
                         """))
                 .andRespond(withSuccess());
 
-        cliente(properties("5551977776666")).enviarTexto("5551999990000", "Teste");
+        WhatsappCloudApiClient cliente = cliente(properties());
+        cliente.enviarTexto("5551111111111", "Oi");
+        cliente.enviarTexto("5551222222222", "Oi");
 
         server.verify();
     }
@@ -61,7 +69,7 @@ class WhatsappCloudApiClientTest {
     @Test
     void naoDeveChamarAApiQuandoEnvioDesabilitado() {
         cliente(new WhatsappProperties(false, "verify", "access-token", PHONE_NUMBER_ID,
-                API_URL, "")).enviarTexto("5551999990000", "Oi");
+                API_URL)).enviarTexto("5551999990000", "Oi");
 
         server.verify();
     }
@@ -70,8 +78,7 @@ class WhatsappCloudApiClientTest {
         return new WhatsappCloudApiClient(builder.build(), properties);
     }
 
-    private static WhatsappProperties properties(String testReferencePhone) {
-        return new WhatsappProperties(true, "verify", "access-token", PHONE_NUMBER_ID,
-                API_URL, testReferencePhone);
+    private static WhatsappProperties properties() {
+        return new WhatsappProperties(true, "verify", "access-token", PHONE_NUMBER_ID, API_URL);
     }
 }
