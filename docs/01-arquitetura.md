@@ -16,7 +16,7 @@ web  ->  application  ->  domain  <-  infrastructure
 | Camada | Tipos |
 |---|---|
 | `web` | `WhatsappWebhookController`, `WhatsappWebhookParser`, `ApiExceptionHandler`, `ErroResposta` |
-| `application` | `AtendimentoService`, `SessaoAtendimento`, `GerenciadorSessoesAtendimento`, `ProcessadorMensagemWhatsapp`, `EventoMensagemWhatsapp`, `AgendamentoService`, `ConsultaOrdensServicoService`, `ConsultaBaseConhecimentoService`, `ExtratorIntencaoAberturaOs`, `DadosAgendamento` |
+| `application` | `AtendimentoService`, `SessaoAtendimento`, `GerenciadorSessoesAtendimento`, `ProcessadorMensagemWhatsapp`, `EventoMensagemWhatsapp`, `AgendamentoService`, `ConsultaOrdensServicoService`, `ExtratorIntencaoAberturaOs`, `DadosAgendamento` |
 | `application` (portas) | `LlmClient`, `EnviadorMensagemWhatsapp`, `OrdemServicoRepository`, `BaseConhecimentoRepository`, `EnviadorEmailOs` |
 | `domain` | `HorarioComercial`, `RegrasAgendamento`, `DisponibilidadeAgenda`, `Cliente`, `EnderecoAtendimento`, `ItemSocorro`, `Orcamento`, `OrdemServico`, `TipoServico`, `FormaPagamento`, `StatusOrdemServico`, `DocumentoConhecimento` |
 | `infrastructure` | `GroqLlmClient`, `GroqProperties`, `WhatsappCloudApiClient`, `WhatsappProperties`, `EnviadorEmailOsSmtp`, `EmailOsProperties`, `AgentConfiguration`, `SqliteOrdemServicoRepository`, `SqliteBaseConhecimentoRepository`, `BaseConhecimentoSeeder` |

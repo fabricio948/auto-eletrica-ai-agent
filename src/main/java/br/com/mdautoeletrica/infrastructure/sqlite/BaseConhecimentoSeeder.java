@@ -15,8 +15,8 @@ import org.springframework.stereotype.Component;
  * quando ela está vazia. Como a verificação é feita pela contagem de
  * documentos, a operação é idempotente entre reinícios da aplicação.
  *
- * <p>Executa antes dos demais runners (como o chat do CLI) para que o
- * atendimento já encontre o conhecimento disponível.</p>
+ * <p>Executa na inicialização da aplicação para que o atendimento já
+ * encontre o conhecimento disponível.</p>
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)

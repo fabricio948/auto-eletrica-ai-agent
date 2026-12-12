@@ -43,7 +43,7 @@ web  ->  application  ->  domain  <-  infrastructure
 | Camada | Responsabilidade | Principais tipos |
 |---|---|---|
 | **`web`** | Endpoints HTTP e padronização de erros | `WhatsappWebhookController`, `WhatsappWebhookParser`, `ApiExceptionHandler`, `ErroResposta` |
-| **`application`** | Casos de uso e portas (interfaces) | `AtendimentoService`, `SessaoAtendimento`, `GerenciadorSessoesAtendimento`, `ProcessadorMensagemWhatsapp`, `EventoMensagemWhatsapp`, `AgendamentoService`, `ConsultaOrdensServicoService`, `ConsultaBaseConhecimentoService`, `LlmClient`, `EnviadorMensagemWhatsapp`, `OrdemServicoRepository`, `BaseConhecimentoRepository`, `EnviadorEmailOs`, `ExtratorIntencaoAberturaOs` |
+| **`application`** | Casos de uso e portas (interfaces) | `AtendimentoService`, `SessaoAtendimento`, `GerenciadorSessoesAtendimento`, `ProcessadorMensagemWhatsapp`, `EventoMensagemWhatsapp`, `AgendamentoService`, `ConsultaOrdensServicoService`, `LlmClient`, `EnviadorMensagemWhatsapp`, `OrdemServicoRepository`, `BaseConhecimentoRepository`, `EnviadorEmailOs`, `ExtratorIntencaoAberturaOs` |
 | **`domain`** | Regras puras de negócio, sem Spring/JDBC | `HorarioComercial`, `RegrasAgendamento`, `DisponibilidadeAgenda`, `Cliente`, `Orcamento`, `OrdemServico`, `TipoServico`, `FormaPagamento`, `StatusOrdemServico`, `DocumentoConhecimento` |
 | **`infrastructure`** | Adaptadores técnicos | `GroqLlmClient`, `GroqProperties`, `WhatsappCloudApiClient`, `WhatsappProperties`, `EnviadorEmailOsSmtp`, `EmailOsProperties`, `AgentConfiguration`, `SqliteOrdemServicoRepository`, `SqliteBaseConhecimentoRepository`, `BaseConhecimentoSeeder` |
 

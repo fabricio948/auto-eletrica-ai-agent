@@ -4,7 +4,6 @@ import br.com.mdautoeletrica.application.AgendamentoService;
 import br.com.mdautoeletrica.application.AtendimentoService;
 import br.com.mdautoeletrica.application.BaseConhecimentoRepository;
 import br.com.mdautoeletrica.application.ClienteRepository;
-import br.com.mdautoeletrica.application.ConsultaBaseConhecimentoService;
 import br.com.mdautoeletrica.application.ConsultaOrdensServicoService;
 import br.com.mdautoeletrica.application.EnviadorEmailOs;
 import br.com.mdautoeletrica.application.EnviadorMensagemWhatsapp;
@@ -65,12 +64,6 @@ public class AgentConfiguration {
     AtendimentoService atendimentoService(LlmClient llmClient, AgendamentoService agendamentoService,
                                           BaseConhecimentoRepository baseConhecimento, Clock clock) {
         return new AtendimentoService(llmClient, agendamentoService, baseConhecimento, clock);
-    }
-
-    @Bean
-    ConsultaBaseConhecimentoService consultaBaseConhecimentoService(
-            BaseConhecimentoRepository baseConhecimento) {
-        return new ConsultaBaseConhecimentoService(baseConhecimento);
     }
 
     @Bean
